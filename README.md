@@ -100,6 +100,7 @@ geolocation.
 - [Recorded-data synchronization](SYNC_Problem.md)
 - [AirLock trial with assumed camera pose (Russian)](docs/AIRLOCK_EXPERIMENT_RU.md)
 - [Current project context](PROJECT_CONTEXT_BOTSORT.md)
+- [Experiment results, limitations and open tasks (Russian)](docs/EXPERIMENT_STATUS_RU.md)
 
 Aircraft GPS is an input, not ground truth for cars or people. There is currently
 no real-world object-reference loader/evaluator; dashboard error fields remain
@@ -110,19 +111,15 @@ confidence is not a distance error or a calibrated geolocation uncertainty.
 
 ```shell
 python -m unittest discover -s tests -v
+python scripts/run_ideal_simulation.py --output runs/ideal_simulation_check
 ```
 
 Tests use temporary image/CSV fixtures and an injected tracker; no flight
 simulator or model download is needed.
 
-## Removed integration and recovery
-
-PX4/Gazebo adapters, scene tooling, simulator-specific evaluation, fixtures and
-setup instructions have been removed. Before removal the working source,
-tests, documentation, scene files and configuration were backed up to
-`runs/backups/before-recorded-data-only-20261011.zip` (ignored by Git).
-External simulator installations, downloaded models and existing run outputs
-were not deleted.
+The second command runs the recorded-video pipeline on a controlled moving-camera
+scene. It exports video and separately scores range, missed observations and ID
+changes. [Control setup and expected results](docs/GEOLOCATION_EVALUATION_RU.md).
 
 ## Calibration and scientific evaluation
 

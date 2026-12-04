@@ -12,13 +12,15 @@ from uav_monitoring.pipeline import VideoPipeline
 
 
 class FakeTracker:
+    bbox = BoundingBox(20.0, 10.0, 44.0, 38.0)
+
     def track(self, frame):
         detection = TrackedDetection(
             tracking_id=7,
             class_id=2,
             class_name="car",
             confidence=0.9,
-            bbox=BoundingBox(20.0, 10.0, 44.0, 38.0),
+            bbox=self.bbox,
         )
         return [detection], frame.copy()
 
@@ -69,6 +71,16 @@ class VideoPipelineTests(unittest.TestCase):
             rows = [json.loads(line) for line in output.read_text().splitlines()]
             self.assertEqual(len(rows), 3)
             self.assertEqual(rows[-1]["frame_id"], 2)
+
+            # The target ray points diagonally east at 45 degrees over a 20% grade.
+            config.terrain_grade_east = 0.2
+            tracker = FakeTracker()
+            tracker.bbox = BoundingBox(60.0, 20.0, 68.0, 28.0)
+            VideoPipeline(config, tracker=tracker).run()
+            first = json.loads(output.read_text().splitlines()[0])
+            self.assertAlmostEqual(first["targets"][0]["east_m"], 25.0)
+            self.assertAlmostEqual(first["targets"][0]["slant_range_m"], 25.0 * 2**0.5)
+            self.assertEqual(first["projection_surface"]["grade_east"], 0.2)
 
             config.telemetry_path = None
             records = []

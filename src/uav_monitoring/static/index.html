@@ -112,9 +112,13 @@
       byId('targetLabel').textContent = `${targets.length} observation${targets.length === 1 ? '' : 's'}`;
       for (const target of targets) {
         const row = document.createElement('tr');
+        const stableClass = target.stable_class ?? target.class;
+        const detectorScore = fixed(target.confidence,3);
         const values = [
           target.tracking_id == null ? 'pending' : `#${target.tracking_id}`,
-          target.class ?? '—', fixed(target.confidence,3), fixed(target.latitude,7),
+          stableClass ?? '—',
+          stableClass === target.class ? detectorScore : `${detectorScore} (${target.class})`,
+          fixed(target.latitude,7),
           fixed(target.longitude,7), `${fixed(target.north_m,1)} / ${fixed(target.east_m,1)} m`,
           fixed(target.evaluation?.error_m,2),
           `${target.evaluation?.object || ''} ${target.evaluation?.status || 'not evaluated'}`

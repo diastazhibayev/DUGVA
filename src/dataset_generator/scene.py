@@ -9,6 +9,25 @@ import cv2
 from .common import write_json
 
 
+CAR_PAINT_BGR = {'red': (55, 70, 200), 'blue': (200, 70, 55)}
+
+
+def car_colors(scenario):
+    count = 2 if int(scenario['id']) == 6 else 1
+    colors = scenario.get('car_colors', ('red',) * count)
+    if (not isinstance(colors, (list, tuple)) or len(colors) != count
+            or any(color not in tuple(CAR_PAINT_BGR) for color in colors)):
+        raise ValueError(f'car_colors must contain {count} entries chosen from red and blue')
+    return colors
+
+
+def lane_separation(scenario):
+    separation = float(scenario.get('lane_separation_m', 2.1))
+    if not math.isfinite(separation) or separation <= 0:
+        raise ValueError('lane_separation_m must be positive and finite')
+    return separation
+
+
 def target_positions(scenario, t, duration):
     sid = int(scenario['id'])
     if sid == 4:
@@ -17,7 +36,9 @@ def target_positions(scenario, t, duration):
         a=.035*t+.0015*t*t
         return [(14*math.sin(a),14*(1-math.cos(a)),0)]
     if sid == 6:
-        return [((t-duration/2)*.65,-1.05,0), (-(t-duration/2)*.65,1.05,0)]
+        half_spacing = lane_separation(scenario) / 2
+        x = (t - duration / 2) * .65
+        return [(x, -half_spacing, 0), (-x, half_spacing, 0)]
     return [(0,0,0)]
 
 
@@ -67,6 +88,7 @@ def calibration(profile,hfov,tilt):
 
 
 def preflight(scenario,profile,hfov,duration):
+    car_colors(scenario)
     cal=calibration(profile,hfov,scenario['camera_tilt_deg']); pixels=[]
     for t in np.linspace(0,duration,121):
         x,y,z,yaw=route(scenario,t,duration)
@@ -97,10 +119,10 @@ def box(world,name,xyz,size,color,collision=False):
     return visual
 
 
-def car_mesh(folder,seed):
+def car_mesh(folder,seed,color='red'):
     """Original ~100 triangle car mesh: tapered cabin, body, windows, wheels."""
     rng=np.random.default_rng(seed)
-    texture=np.full((128,128,3),(55,70,200),np.uint8)
+    texture=np.full((128,128,3),CAR_PAINT_BGR[color],np.uint8)
     texture[:64]=np.clip(texture[:64].astype(float)+rng.normal(0,3,(64,128,1)),0,255)
     texture[64:96]=(40,35,30); texture[96:]=(22,22,22)
     cv2.imwrite(str(folder/'car.png'),texture)
@@ -166,8 +188,15 @@ def car_mesh(folder,seed):
 
 
 def build(folder,scenario,profile,suite,plugin):
+    colors = car_colors(scenario)
     folder=Path(folder).resolve(); assets=folder/'assets'; assets.mkdir()
     car_mesh(assets,suite['seed'])
+    car_assets = {'red': assets / 'car.dae'}
+    if 'blue' in colors:
+        blue_folder = assets / 'blue'
+        blue_folder.mkdir()
+        car_mesh(blue_folder, suite['seed'], 'blue')
+        car_assets['blue'] = blue_folder / 'car.dae'
     rng=np.random.default_rng(suite['seed'])
     for name,base in [('asphalt',(110,110,110)),('ground',(85,115,95)),('facade',(155,161,168))]:
         image=np.clip(np.array(base)+rng.normal(0,7,(256,256,1)),0,255).astype(np.uint8)
@@ -198,6 +227,8 @@ def build(folder,scenario,profile,suite,plugin):
         element(p,'topic','/world/dataset/model/dataset_uav/link/base_link/sensor/magnetometer_sensor/magnetometer')
     p=element(world,'plugin',filename=str(plugin),name='DatasetSystem')
     element(p,'scenario',int(scenario['id'])); element(p,'duration',suite['duration_s']); element(p,'speed',scenario.get('speed_m_s',3))
+    if int(scenario['id']) == 6:
+        element(p, 'lane_separation_m', lane_separation(scenario))
     light=element(world,'light',name='sun',type='directional')
     element(light,'pose','0 0 100 0 0 0'); element(light,'diffuse','.85 .85 .82 1'); element(light,'direction','-.3 .2 -1'); element(light,'cast_shadows','true')
     scene=element(world,'scene'); element(scene,'ambient','.5 .5 .5 1'); element(scene,'background','.7 .8 .9 1')
@@ -211,14 +242,15 @@ def build(folder,scenario,profile,suite,plugin):
         visual=box(world,f'building{i}',(i*30,45,3),(15,9,6),'.6 .6 .6 1')
         metal=element(element(visual.find('material'),'pbr'),'metal'); element(metal,'albedo_map',str(assets/'facade.png'))
         for j in range(4): box(world,f'tree{i}_{j}',(i*(40+j*7),-42,2),(2,2,4),'.18 .32 .12 1')
-    for i,point in enumerate(target_positions(scenario,0,suite['duration_s']),1):
+    points = target_positions(scenario, 0, suite['duration_s'])
+    for i, (point, color) in enumerate(zip(points, colors, strict=True), 1):
         model=element(world,'model',name=f'car_{i:02d}'); element(model,'static','false'); element(model,'pose',' '.join(map(str,(*point,0,0,0))))
         body=element(model,'link',name='body'); element(body,'gravity','false'); element(body,'kinematic','true')
         inertial=element(body,'inertial'); element(inertial,'mass',1)
         inertia=element(inertial,'inertia')
         for axis in ('ixx','iyy','izz'): element(inertia,axis,1)
         visual=element(body,'visual',name='car')
-        mesh=element(element(visual,'geometry'),'mesh'); element(mesh,'uri',str(assets/'car.dae'))
+        mesh=element(element(visual,'geometry'),'mesh'); element(mesh,'uri',str(car_assets[color]))
         # Use the COLLADA embedded diffuse texture. An SDF PBR override on
         # Ogre 1 makes the body disappear away from the camera centre.
     # Copy sensor link from installed model, and use the installed x500 physics.

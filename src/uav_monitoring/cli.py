@@ -36,6 +36,11 @@ def _add_vision_arguments(
     parser.add_argument("--confidence", type=float, default=0.30)
     parser.add_argument("--iou", type=float, default=0.70)
     parser.add_argument("--device", help="inference device, e.g. cpu, 0, or cuda:0")
+    parser.add_argument("--image-size", type=int, help="YOLO input size in pixels; defaults to the model setting")
+    parser.add_argument("--track-continuity", action="store_true",
+                        help="Recover short vehicle tracks and label weak observations and predictions")
+    parser.add_argument("--road-bearing", type=float, metavar="DEGREES",
+                        help="Optional straight-road heading clockwise from north, with telemetry")
     parser.add_argument(
         "--classes", type=_class_ids, help="optional comma-separated class IDs"
     )
@@ -43,6 +48,10 @@ def _add_vision_arguments(
     parser.add_argument("--vfov", type=float, default=vfov, help="vertical FOV")
     parser.add_argument('--camera-calibration',type=Path,help='Explicit K, distortion and optional mounting JSON')
     parser.add_argument('--surface-height',type=float,default=0.,help='Projection surface height above ground, metres')
+    parser.add_argument("--terrain-grade-north", type=float, default=0.0,
+                        help="terrain rise per horizontal metre to the north (0.05 for 5%%)")
+    parser.add_argument("--terrain-grade-east", type=float, default=0.0,
+                        help="terrain rise per horizontal metre to the east (0.05 for 5%%)")
     parser.add_argument('--filter-geolocation',action='store_true',help='Export causal filtered coordinates alongside raw coordinates')
     parser.add_argument('--reference-map',type=Path,help='Optional georeferenced RGB basemap, requires rasterio')
     parser.add_argument('--map-matcher',choices=['sift','loftr'],default='sift')
@@ -92,6 +101,9 @@ def _config(args: argparse.Namespace, *, realtime: bool) -> PipelineConfig:
         confidence=args.confidence,
         iou=args.iou,
         device=args.device,
+        image_size=args.image_size,
+        track_continuity=args.track_continuity,
+        road_bearing_deg=args.road_bearing,
         classes=args.classes,
         horizontal_fov_deg=args.hfov,
         vertical_fov_deg=args.vfov,
@@ -103,6 +115,8 @@ def _config(args: argparse.Namespace, *, realtime: bool) -> PipelineConfig:
         realtime=realtime,
         camera_calibration_path=args.camera_calibration,
         surface_height_m=args.surface_height,
+        terrain_grade_north=args.terrain_grade_north,
+        terrain_grade_east=args.terrain_grade_east,
         filter_geolocation=args.filter_geolocation,
         reference_map_path=args.reference_map,
         map_matcher=args.map_matcher,

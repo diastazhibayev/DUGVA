@@ -21,16 +21,28 @@ omitted. Ground/environment textures remain enabled. A separate procedural red
 body visibility check catches this failure even when geometric projection and
 ground-truth timing look correct. It is a renderer check, not a detector metric.
 
-Run inside WSL, from the repository:
+Use Ubuntu 24.04 in WSL2 to match the tested setup. The PX4 v1.17.0
+Ubuntu setup script installs Gazebo Harmonic when simulation tools are
+enabled. For the DUGVA plugin and Python bindings, also install
+`libgz-sim8-dev`, `libgz-rendering8-dev`, `zlib1g-dev`,
+`python3-gz-transport13` and `python3-gz-msgs10`. Build the PX4 SITL
+binary with `make px4_sitl_default` in the PX4 checkout.
+[PX4 setup](https://docs.px4.io/v1.17/en/dev_setup/dev_env_linux_ubuntu).
+
+Run inside WSL, from the DUGVA repository, using the path to your own PX4 checkout:
 
 ```bash
-cd '/mnt/k/Desktop/University/Thesis Project/MainRepo'
-source .venv-wsl/bin/activate
-python -m dataset_generator doctor --output datasets/environment.json
-python -m dataset_generator run --suite configs/dataset_suite.yaml --profile low \
+cd '/path/to/DUGVA'
+python3 -m venv --system-site-packages ~/.venvs/dugva-sim
+source ~/.venvs/dugva-sim/bin/activate
+python -m pip install -e '.[simulation]'
+python -m dataset_generator doctor --px4-root "$HOME/PX4-Autopilot" --output datasets/environment.json
+python -m dataset_generator run --px4-root "$HOME/PX4-Autopilot" \
+  --suite configs/dataset_suite.yaml --profile low \
   --smoke --output datasets/smoke
 # Proceed after checking smoke/01/attempt_001/validation_report.json and preview.jpg.
-python -m dataset_generator run --suite configs/dataset_suite.yaml --profile low \
+python -m dataset_generator run --px4-root "$HOME/PX4-Autopilot" \
+  --suite configs/dataset_suite.yaml --profile low \
   --output datasets/series
 python -m dataset_generator validate --dataset datasets/series/01/attempt_001
 ```
@@ -42,6 +54,13 @@ attempts are preserved. Changed settings require a new output directory when
 completed attempts exist. `--wall-timeout 1800` bounds each flight/observation
 phase in wall seconds; startup discovery and plugin compilation have separate
 bounds. Observation duration always follows simulation time, excluding takeoff.
+
+To reproduce close passes, edit scenario `06` in a copy of the suite. For
+example, `lane_separation_m: 4.0` sets the cross-track distance between the two
+vehicle centres, and `car_colors: [red, blue]` gives the vehicles different
+paint. The defaults are 2.1 m and two red vehicles. Keep the seed and camera
+profile fixed when changing one parameter, and use a fresh output directory for
+each variant. The separate detector lab can score saved frames before tracking.
 
 The first compile requires CMake, a C++ compiler and the Gazebo Harmonic
 development package. Python needs the project dependencies plus its optional

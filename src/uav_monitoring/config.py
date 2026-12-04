@@ -38,6 +38,11 @@ class PipelineConfig:
     map_matcher: str = 'sift'
     map_weights_path: Path | None = None
     geolocation_anchor: str = 'center'
+    terrain_grade_north: float = 0.0
+    terrain_grade_east: float = 0.0
+    image_size: int | None = None
+    track_continuity: bool = False
+    road_bearing_deg: float | None = None
 
     def validate(self, *, require_inputs: bool = True) -> None:
         if require_inputs and not self.video_path.is_file():
@@ -52,6 +57,8 @@ class PipelineConfig:
             raise ValueError("iou must be in (0, 1]")
         if not math.isfinite(self.surface_height_m) or self.surface_height_m<0:
             raise ValueError('surface_height_m must be finite and nonnegative')
+        if not all(math.isfinite(grade) for grade in (self.terrain_grade_north, self.terrain_grade_east)):
+            raise ValueError("terrain grades must be finite")
         if self.map_matcher not in ('sift','loftr'):
             raise ValueError('map_matcher must be sift or loftr')
         if self.geolocation_anchor not in ('center','bottom_center'):
@@ -71,6 +78,13 @@ class PipelineConfig:
                     raise ValueError(f"{name} must be explicitly provided in (0, 180) for geolocation")
         if self.frame_stride < 1:
             raise ValueError("frame_stride must be at least 1")
+        if self.image_size is not None and self.image_size < 1:
+            raise ValueError("image_size must be positive")
+        if self.road_bearing_deg is not None:
+            if not 0 <= self.road_bearing_deg < 360:
+                raise ValueError("road_bearing_deg must be in [0, 360)")
+            if not self.track_continuity or self.telemetry_path is None:
+                raise ValueError("road bearing requires track continuity and synchronized telemetry")
         if self.max_sync_gap_s is not None and (
             not math.isfinite(self.max_sync_gap_s) or self.max_sync_gap_s < 0.0
         ):

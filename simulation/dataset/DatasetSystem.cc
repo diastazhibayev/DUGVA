@@ -35,6 +35,9 @@ class DatasetSystem: public gz::sim::System,
     scenario = sdf->Get<int>("scenario");
     duration = sdf->Get<double>("duration");
     speed = sdf->Get<double>("speed");
+    if (sdf->HasElement("lane_separation_m")) {
+      laneSeparation = sdf->Get<double>("lane_separation_m");
+    }
     pub = node.Advertise<gz::msgs::Pose_V>("/dataset/truth");
     timingPub = node.Advertise<gz::msgs::StringMsg>("/dataset/camera_timing");
     renderConnection = events.Connect<gz::sim::events::PreRender>([this]() {
@@ -88,7 +91,8 @@ class DatasetSystem: public gz::sim::System,
         if (scenario == 6) {
           bool second = name->Data() == "car_02";
           x = (second ? -1 : 1) * (t-duration/2)*0.65;
-          y = second ? 1.05 : -1.05; yaw=second ? M_PI : 0;
+          y = (second ? 1 : -1) * laneSeparation / 2;
+          yaw = second ? M_PI : 0;
         }
         gz::sim::Model(id).SetWorldPoseCmd(ecm, gz::math::Pose3d(x,y,0,0,0,yaw));
         return true;
@@ -133,6 +137,7 @@ class DatasetSystem: public gz::sim::System,
   std::atomic<bool> requested{false};
   int scenario=1;
   double duration=30, speed=3, start=-1, last=-1;
+  double laneSeparation = 2.1;
 };
 GZ_ADD_PLUGIN(DatasetSystem,gz::sim::System,gz::sim::ISystemConfigure,
               gz::sim::ISystemPreUpdate,gz::sim::ISystemPostUpdate)

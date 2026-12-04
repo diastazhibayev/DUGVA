@@ -121,9 +121,12 @@ def main():
     parser.add_argument('--model',type=Path,required=True)
     parser.add_argument('--sequence',action='append',default=[])
     parser.add_argument('--step',type=int,default=30)
+    parser.add_argument('--image-size',type=int,help='YOLO input size in pixels; defaults to the model setting')
+    parser.add_argument('--track-continuity',action='store_true',help='Enable recovery, class voting and track overlays')
     parser.add_argument('--reuse-prepared',action='store_true')
     args=parser.parse_args()
     if args.step<1: raise ValueError('Frame step must be positive')
+    if args.image_size is not None and args.image_size < 1: parser.error('--image-size must be positive')
     import torch
     torch.set_num_threads(2); torch.manual_seed(42)
     args.output.mkdir(parents=True,exist_ok=True)
@@ -135,6 +138,8 @@ def main():
                      else prepare(args.dataset,sid,work,args.step))
         config=PipelineConfig(video_path=work/'video.mp4',telemetry_path=work/'telemetry.csv',
                               model=str(args.model),classes=(3,5,8),device='cpu',
+                              image_size=args.image_size,
+                              track_continuity=args.track_continuity,
                               horizontal_fov_deg=preparation['horizontal_fov_deg'],
                               vertical_fov_deg=preparation['vertical_fov_deg'],max_sync_gap_s=.51,
                               output_jsonl=work/'targets.jsonl',output_video=work/'annotated.mp4')
@@ -142,6 +147,8 @@ def main():
         summary=VideoPipeline(config).run()
         records=[json.loads(line) for line in (work/'targets.jsonl').read_text().splitlines()]
         result={'sequence':sid,'preparation':preparation,'pipeline':summary.as_dict(),
+                'requested_image_size_px':args.image_size,
+                'track_continuity':args.track_continuity,
                 'frames_with_cars':sum(any(t['class']=='car' for t in r['targets']) for r in records),
                 'car_observations':sum(t['class']=='car' for r in records for t in r['targets']),
                 'unique_car_track_ids':len({t['tracking_id'] for r in records for t in r['targets'] if t['class']=='car' and t['tracking_id'] is not None}),
@@ -149,7 +156,7 @@ def main():
         write_json(work/'run_summary.json',result); reports.append(result)
         write_json(args.output/'report.json',{'sequences':reports,'model':str(args.model),
                    'weights_sha256':hashlib.sha256(args.model.read_bytes()).hexdigest(),
-                   'framework':'unchanged VideoPipeline; YOLO11n VisDrone; BoT-SORT ReID; confidence .30; inference size default 640',
+                   'framework':'VideoPipeline; YOLO11n VisDrone; BoT-SORT ReID; confidence .30',
                    'accuracy_status':'requires image-space reference vehicle association; detection confidence is not geolocation accuracy'})
         print(json.dumps({k:result[k] for k in ('sequence','pipeline','car_observations','unavailable_telemetry_frames')}),flush=True)
 

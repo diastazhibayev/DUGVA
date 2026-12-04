@@ -7,7 +7,7 @@ import cv2
 import numpy as np
 from .alignment import align, interpolate
 from .common import write_json
-from .scene import project
+from .scene import car_colors, project
 from uav_monitoring.synchronization import quaternion_matrix
 
 
@@ -104,6 +104,7 @@ def validate(folder,write=True):
                 streams.setdefault(pose['name'],[]).append((row['timestamp'],pose['position']))
                 orientations.setdefault(pose['name'],[]).append((row['timestamp'],pose['quaternion']))
         targets=['car_01']+(['car_02'] if manifest['scenario']['id']=='06' else [])
+        colors = dict(zip(targets, car_colors(manifest['scenario']), strict=True))
         cams=[name for name in streams if name.startswith('camera/')]
         required_entities=targets+['dataset_uav']+cams
         if len(cams)!=1: errors.append('Exactly one measured camera pose required')
@@ -126,20 +127,20 @@ def validate(folder,write=True):
                         point,_=interpolate(streams[name],t,manifest['max_gap_s']); point[2]=0
                         u,v=project(point,cp,rotation,cal['K'])
                         if 0<=u<cal['width'] and 0<=v<cal['height']: visible[name]+=1
-                        # Original procedural assets use red body paint. This
-                        # checks rendering, not YOLO detection/target association.
+                        # Check that the configured body paint reaches the render buffer.
                         radius=max(8,int(cal['K'][0][0]*5/max(1,cp[2])))
                         roi=image[max(0,int(v)-radius):min(cal['height'],int(v)+radius+1),
                                   max(0,int(u)-radius):min(cal['width'],int(u)+radius+1)]
                         if roi.size:
                             b,g,r=cv2.split(roi.astype(float))
-                            red=(r>g*1.5)&(r>b*1.5)&(r>35)
-                            if int(red.sum())>=3: rendered[name]+=1
+                            body, other = (r, b) if colors[name] == 'red' else (b, r)
+                            painted = (body > g*1.5) & (body > other*1.5) & (body > 35)
+                            if int(painted.sum())>=3: rendered[name]+=1
                 except (ValueError,LookupError): pass
             for name,count in visible.items():
                 if count<len(frames): errors.append(f'{name} ground reference projects outside {len(frames)-count} frames')
             for name,count in rendered.items():
-                if count<.98*len(frames): errors.append(f'{name} procedural red body absent from {len(frames)-count} projected image regions (render/occlusion check)')
+                if count<.98*len(frames): errors.append(f'{name} procedural {colors[name]} body absent from {len(frames)-count} projected image regions (render/occlusion check)')
         if len(times):
             for name in targets+['dataset_uav']:
                 try:

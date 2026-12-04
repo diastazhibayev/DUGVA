@@ -1,4 +1,4 @@
-"""Flat-ground target geolocation for a fixed nadir-facing camera."""
+"""Target geolocation by intersecting a calibrated camera ray with a plane."""
 
 from __future__ import annotations
 
@@ -73,6 +73,20 @@ class CameraModel:
             dtype=float,
         )
 
+    def pixel(self, ray_camera: np.ndarray) -> tuple[float, float]:
+        """Project a camera-frame vector back onto the calibrated image."""
+        x, y, depth = ray_camera
+        if not np.all(np.isfinite(ray_camera)) or depth <= 1e-9:
+            raise ValueError("Point is behind the camera")
+        if self.distortion and any(self.distortion):
+            import cv2
+
+            matrix = np.array([[self.fx, 0, self.cx], [0, self.fy, self.cy], [0, 0, 1.]])
+            pixels, _ = cv2.projectPoints(ray_camera.reshape(1, 3), np.zeros(3), np.zeros(3),
+                                         matrix, np.array(self.distortion))
+            return tuple(map(float, pixels[0, 0]))
+        return float(self.fx * x / depth + self.cx), float(self.fy * y / depth + self.cy)
+
 
 @dataclass(frozen=True, slots=True)
 class GeolocationResult:
@@ -87,15 +101,18 @@ class GeolocationResult:
 
 
 class FlatGroundGeolocator:
-    """Intersect image rays with a ground plane below the UAV.
+    """Intersect image rays with a local ground plane below the UAV.
 
     World coordinates are North-East-Down (NED), UAV body coordinates are
     Forward-Right-Down (FRD), and attitude uses aerospace yaw-pitch-roll in
     degrees. At zero attitude, the nadir camera's image top points forward.
+    Terrain grades are rise over horizontal run in world north and east.
+    The plane passes through the ground point directly below the UAV position.
     """
 
     def __init__(self, camera: CameraModel, *, camera_to_body_frd=None,
-                 camera_translation_body_frd_m=None, surface_height_m=0.) -> None:
+                 camera_translation_body_frd_m=None, surface_height_m=0.,
+                 terrain_grade_north: float = 0.0, terrain_grade_east: float = 0.0) -> None:
         self.camera = camera
         self.camera_to_body=np.asarray(camera_to_body_frd if camera_to_body_frd is not None
                                       else [[0,-1,0],[1,0,0],[0,0,1]],dtype=float)
@@ -107,6 +124,9 @@ class FlatGroundGeolocator:
         if not math.isfinite(surface_height_m) or surface_height_m<0:
             raise ValueError('Surface height must be finite and nonnegative')
         self.surface_height_m=surface_height_m
+        if not all(math.isfinite(grade) for grade in (terrain_grade_north, terrain_grade_east)):
+            raise ValueError("Terrain grades must be finite")
+        self._plane_normal = np.array([terrain_grade_north, terrain_grade_east, 1.0])
 
     def locate(
         self, u: float, v: float, telemetry: TelemetrySample
@@ -124,12 +144,14 @@ class FlatGroundGeolocator:
         ray_ned = body_to_ned @ ray_body
         lever = body_to_ned @ self.translation
 
-        down_component = float(ray_ned[2])
-        if down_component <= 1e-9:
+        # D + grade_north * N + grade_east * E = AGL - surface_height.
+        plane_component = float(self._plane_normal @ ray_ned)
+        if not math.isfinite(plane_component) or plane_component <= 1e-9:
             raise ValueError("camera ray does not intersect the ground plane")
-        height=telemetry.altitude-lever[2]-self.surface_height_m
-        if height<=0: raise ValueError('Projection surface is at or above camera')
-        scale = height / down_component
+        clearance = telemetry.altitude - self.surface_height_m - float(self._plane_normal @ lever)
+        if not math.isfinite(clearance) or clearance <= 0:
+            raise ValueError("Projection surface is at or above camera")
+        scale = clearance / plane_component
         north_m = float(lever[0]+ray_ned[0] * scale)
         east_m = float(lever[1]+ray_ned[1] * scale)
         latitude, longitude = self._offset_wgs84(
@@ -142,6 +164,15 @@ class FlatGroundGeolocator:
             east_m=east_m,
             slant_range_m=float(np.linalg.norm(ray_ned * scale)),
         )
+
+    def pixel_at_ground_offset(self, north_m: float, east_m: float,
+                               telemetry: TelemetrySample) -> tuple[float, float]:
+        """Project a point on the same surface used by locate, relative to the UAV."""
+        down = (telemetry.altitude - self.surface_height_m
+                - self._plane_normal[0] * north_m - self._plane_normal[1] * east_m)
+        body_to_ned = self._body_to_ned(telemetry.roll, telemetry.pitch, telemetry.yaw)
+        relative_body = body_to_ned.T @ np.array([north_m, east_m, down]) - self.translation
+        return self.camera.pixel(self.camera_to_body.T @ relative_body)
 
     @staticmethod
     def _body_to_ned(roll_deg: float, pitch_deg: float, yaw_deg: float) -> np.ndarray:

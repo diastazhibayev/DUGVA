@@ -37,6 +37,8 @@ class UltralyticsBotSort:
         iou: float = 0.70,
         device: str | None = None,
         classes: Sequence[int] | None = None,
+        image_size: int | None = None,
+        weak_fallback_below: float | None = None,
     ) -> None:
         try:
             from ultralytics import YOLO
@@ -52,6 +54,20 @@ class UltralyticsBotSort:
         self._iou = iou
         self._device = device
         self._classes = list(classes) if classes is not None else None
+        self._image_size = image_size
+        self._weak_fallback_below = weak_fallback_below
+        self._weak_candidates: list[TrackedDetection] = []
+        if weak_fallback_below is not None:
+            # Ultralytics adds its tracking callback on the first track() call.
+            # Capture low-score boxes from the same forward pass before association.
+            self._model.add_callback("on_predict_postprocess_end", self._capture_weak_candidates)
+
+    def _capture_weak_candidates(self, predictor):
+        if predictor.results:
+            self._weak_candidates = [
+                item for item in self._observations(predictor.results[0])
+                if item.confidence < self._weak_fallback_below
+            ]
 
     def track(
         self, frame: np.ndarray
@@ -69,16 +85,22 @@ class UltralyticsBotSort:
             kwargs["device"] = self._device
         if self._classes is not None:
             kwargs["classes"] = self._classes
+        if self._image_size is not None:
+            kwargs["imgsz"] = self._image_size
 
+        self._weak_candidates = []
         results = self._model.track(frame, **kwargs)
         if not results:
             return [], frame.copy()
 
         result = results[0]
-        annotated = result.plot()
+        return self._observations(result) + self._weak_candidates, result.plot()
+
+    @staticmethod
+    def _observations(result) -> list[TrackedDetection]:
         boxes = result.boxes
         if boxes is None or len(boxes) == 0:
-            return [], annotated
+            return []
 
         xyxy = boxes.xyxy.detach().cpu().numpy()
         confidences = boxes.conf.detach().cpu().numpy()
@@ -108,4 +130,4 @@ class UltralyticsBotSort:
                     bbox=BoundingBox(*(float(value) for value in coordinates)),
                 )
             )
-        return detections, annotated
+        return detections

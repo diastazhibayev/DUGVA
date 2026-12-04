@@ -33,14 +33,31 @@ def to_enu(latitude, longitude, origin):
                      math.radians(latitude-origin['latitude'])*meridian, 0.])
 
 
+def range_metrics(errors, expected_count):
+    """Summarize signed residuals and the distribution of their magnitudes."""
+    absolute = np.abs(errors)
+    return {
+        'rmse_m': float(np.sqrt(np.mean(np.square(absolute)))) if errors else None,
+        'bias_m': float(np.mean(errors)) if errors else None,
+        'median_absolute_error_m': float(np.median(absolute)) if errors else None,
+        'p90_absolute_error_m': float(np.percentile(absolute, 90)) if errors else None,
+        'max_absolute_error_m': float(np.max(absolute)) if errors else None,
+        'valid_count': len(errors),
+        'expected_count': expected_count,
+        'coverage': len(errors) / expected_count if expected_count else None,
+    }
+
+
 def score(folder, prepared, predictions):
-    """Consume completed predictions; never feed reference poses to inference."""
+    """Score ground position and optical slant range from completed predictions."""
     cal = json.loads((folder/'calibration.json').read_text())
     manifest = json.loads((folder/'manifest.json').read_text())
     mapping = read_jsonl(prepared/'frame_mapping.jsonl')
     records = read_jsonl(predictions)
     if len(records) != len(mapping):
         raise ValueError('Framework did not process every prepared frame')
+    if not mapping:
+        raise ValueError('Prepared frame mapping is empty')
     histories = {}
     for row in read_jsonl(folder/'ground_truth.jsonl'):
         for pose in row['poses']:
@@ -51,6 +68,8 @@ def score(folder, prepared, predictions):
     if len(cameras) != 1:
         raise ValueError('Exactly one ground truth camera required')
     targets = sorted(name for name in histories if name.startswith('car_'))
+    if not targets:
+        raise ValueError('No ground truth cars found')
     mesh = ET.parse(folder/'assets/car.dae')
     ns = {'c':'http://www.collada.org/2005/11/COLLADASchema'}
     vertices = np.unique(np.fromstring(mesh.find(".//c:source[@id='positions']/c:float_array",ns).text,
@@ -62,17 +81,23 @@ def score(folder, prepared, predictions):
              'detector_pixel_oracle_pose', 'detector_pixel_px4_pose')
     errors = {m: {target: [] for target in targets} for m in modes}
     valid = {m: {target: set() for target in targets} for m in modes}
+    range_errors = {name: {mode: [] for mode in modes} for name in targets}
+    paired_range_errors = {mode: [] for mode in modes}
     times = [f['video_timestamp_s'] for f in mapping]
     unavailable = detections = matched = 0
     previous_ids = {}; id_switches = {target: 0 for target in targets}
+    seen_ids = set()
+    match_gaps = {target: [] for target in targets}
     details = []
-    for frame, record in zip(mapping, records, strict=True):
+    for index, (frame, record) in enumerate(zip(mapping, records, strict=True)):
         t, pts = frame['capture_sim_s'], frame['video_timestamp_s']
-        if record['frame_id'] != frame['frame_id'] or abs(record['timestamp']-pts)>1e-8:
+        if record['frame_id'] != frame['frame_id'] or not math.isclose(record['timestamp'], pts, rel_tol=0, abs_tol=1e-8):
             raise ValueError('Framework output frame/time differs from prepared mapping')
         if record['synchronization']['status'] != 'interpolated':
             unavailable += 1
-        sample = telemetry.interpolate(pts)
+            sample = None
+        else:
+            sample = telemetry.interpolate(pts)
 
         def pose(name):
             h = histories[name]
@@ -92,31 +117,87 @@ def score(folder, prepared, predictions):
         boxes = [[d['bbox'][k] for k in ('x1','y1','x2','y2')] for d in cars]
         associations = associate(boxes,rectangles)
         detections += len(cars); matched += len(associations)
-        detail = {'frame_id':frame['frame_id'], 'targets':{}}
+        active_ids = {car['tracking_id'] for car in cars if car['tracking_id'] is not None}
+        detail = {'frame_id': frame['frame_id'], 'targets': {}, 'car_tracks': {
+            'active_ids': len(active_ids), 'new_ids': len(active_ids - seen_ids),
+        }}
+        seen_ids.update(active_ids)
+        for name, truth in truths.items():
+            detail['targets'][name] = {'slant_range': {
+                'reference_m': float(np.linalg.norm(truth - camera)), 'modes': {},
+            }}
 
         def add(mode, name, estimate):
             error = float(np.linalg.norm((estimate-truths[name])[:2]))
             errors[mode][name].append(error); valid[mode][name].add(pts)
-            detail['targets'].setdefault(name,{})[mode+'_error_m'] = error
+            detail['targets'][name][mode+'_error_m'] = error
+
+        def add_range(mode, name, estimate):
+            observation = detail['targets'][name]['slant_range']
+            residual = estimate - observation['reference_m']
+            range_errors[name][mode].append(residual)
+            observation['modes'][mode] = {'estimate_m': estimate, 'error_m': residual}
+
+        def intersect(u, v):
+            try:
+                return ground_intersection(u, v, camera, rotation, K)
+            except ValueError:  # The ray can miss the ground at oblique angles.
+                return None
 
         for name, truth in truths.items():
             u,v = project(truth,camera,rotation,K)
-            add('oracle_pixel_oracle_pose', name, ground_intersection(u,v,camera,rotation,K))
-            location = geo.locate(u,v,sample)
-            add('oracle_pixel_px4_pose', name, to_enu(location.latitude,location.longitude,cal['origin']))
-        for index,name in associations.items():
-            detection = cars[index]; x1,y1,x2,y2 = boxes[index]
-            add('detector_pixel_oracle_pose',name,
-                ground_intersection((x1+x2)/2,(y1+y2)/2,camera,rotation,K))
+            oracle_point = intersect(u, v)
+            if oracle_point is not None:
+                add('oracle_pixel_oracle_pose', name, oracle_point)
+                add_range('oracle_pixel_oracle_pose', name, float(np.linalg.norm(oracle_point - camera)))
+            if sample is not None:
+                try:
+                    location = geo.locate(u, v, sample)
+                except ValueError:
+                    continue
+                add('oracle_pixel_px4_pose', name, to_enu(location.latitude,location.longitude,cal['origin']))
+                add_range('oracle_pixel_px4_pose', name, location.slant_range_m)
+        for detection_index, name in associations.items():
+            detection = cars[detection_index]; x1,y1,x2,y2 = boxes[detection_index]
+            center = ((x1+x2)/2, (y1+y2)/2)
+            ground_point = intersect(*center)
+            if ground_point is not None:
+                add('detector_pixel_oracle_pose', name, ground_point)
+            pixel = detection.get('geolocation_pixel')
+            anchor = (pixel['u'], pixel['v']) if pixel else center
+            anchor_point = ground_point if anchor == center else intersect(*anchor)
+            if anchor_point is not None:
+                add_range('detector_pixel_oracle_pose', name, float(np.linalg.norm(anchor_point - camera)))
             if detection['latitude'] is not None:
                 add('detector_pixel_px4_pose',name,
                     to_enu(detection['latitude'],detection['longitude'],cal['origin']))
+            slant_range = detection.get('slant_range_m')
+            if sample is not None and type(slant_range) in (int, float) and math.isfinite(slant_range) and slant_range > 0:
+                add_range('detector_pixel_px4_pose', name, slant_range)
             track_id = detection['tracking_id']
             if track_id is not None:
-                if name in previous_ids and previous_ids[name] != track_id:
-                    id_switches[name] += 1
-                previous_ids[name] = track_id
-            detail['targets'].setdefault(name,{})['tracking_id'] = track_id
+                if name in previous_ids:
+                    previous_id, previous_index = previous_ids[name]
+                    if previous_id != track_id:
+                        id_switches[name] += 1
+                    if index - previous_index > 1:
+                        previous_frame = mapping[previous_index]
+                        match_gaps[name].append({
+                            'before_frame_id': previous_frame['frame_id'],
+                            'after_frame_id': frame['frame_id'],
+                            'missing_frames': index - previous_index - 1,
+                            'elapsed_s': pts - previous_frame['video_timestamp_s'],
+                            'before_tracking_id': previous_id,
+                            'after_tracking_id': track_id,
+                            'same_id': previous_id == track_id,
+                        })
+                previous_ids[name] = track_id, index
+            detail['targets'][name]['tracking_id'] = track_id
+        for target_detail in detail['targets'].values():
+            estimates = target_detail['slant_range']['modes']
+            if len(estimates) == len(modes):
+                for mode, estimate in estimates.items():
+                    paired_range_errors[mode].append(estimate['error_m'])
         details.append(detail)
     aggregate = {}
     for mode in modes:
@@ -130,7 +211,30 @@ def score(folder, prepared, predictions):
             'coverage':len(values)/(len(times)*len(targets))}
     per_target = {name:{mode:metrics(errors[mode][name],len(times),times,valid[mode][name])
                        for mode in modes} for name in targets}
+    expected_ranges = len(times) * len(targets)
+    slant_range = {
+        'reference': 'Euclidean distance from true Gazebo optical centre to car model ground-centre at z=0',
+        'error_definition': 'estimate minus reference; positive bias means overestimated range',
+        'aggregate': {
+            mode: range_metrics([e for name in targets for e in range_errors[name][mode]], expected_ranges)
+            for mode in modes
+        },
+        'paired_aggregate': {
+            mode: range_metrics(paired_range_errors[mode], expected_ranges) for mode in modes
+        },
+        'per_target': {
+            name: {mode: range_metrics(range_errors[name][mode], len(times)) for mode in modes}
+            for name in targets
+        },
+    }
     return {'aggregate':aggregate, 'per_target':per_target, 'frames':len(times),
+            'slant_range': slant_range,
+            'car_tracking': {
+                'unique_ids': len(seen_ids),
+                'max_active_ids_per_frame': max(row['car_tracks']['active_ids'] for row in details),
+                'max_new_ids_per_frame': max(row['car_tracks']['new_ids'] for row in details),
+                'gaps_between_unambiguous_matches': match_gaps,
+            },
             'unavailable_telemetry_frames':unavailable, 'detected_cars':detections,
             'matched_cars':matched, 'id_changes_between_unambiguous_matches':id_switches,
             'association':'mutually unique full-mesh projected bbox IoU >= .25; ambiguous overlap excluded',
@@ -173,6 +277,8 @@ def benchmark(datasets, output, model, repeats=3):
             result = {'repeat':repeat,'pipeline':summary.as_dict(),
                       'prediction_sha256':hashlib.sha256(json.dumps(stable,sort_keys=True).encode()).hexdigest(),
                       'aggregate':evaluation['aggregate'],'per_target':evaluation['per_target'],
+                      'slant_range':evaluation['slant_range'],
+                      'car_tracking':evaluation['car_tracking'],
                       'unavailable_telemetry_frames':evaluation['unavailable_telemetry_frames'],
                       'id_changes':evaluation['id_changes_between_unambiguous_matches']}
             runs.append(result)

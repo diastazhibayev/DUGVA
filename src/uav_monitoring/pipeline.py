@@ -87,15 +87,22 @@ class VideoPipeline:
         from .telemetry import TelemetrySeries
 
         self.config.validate()
+        continuity = None
+        if self.config.track_continuity:
+            from .track_continuity import TrackContinuity, annotate_continuity
+
+            continuity = TrackContinuity(self.config.confidence, self.config.road_bearing_deg)
         telemetry = (TelemetrySeries.from_csv(self.config.telemetry_path)
                      if self.config.telemetry_path is not None else None)
         tracker = self._tracker or UltralyticsBotSort(
             self.config.model,
             tracker=self.config.tracker,
-            confidence=self.config.confidence,
+            confidence=min(0.10, self.config.confidence) if continuity else self.config.confidence,
             iou=self.config.iou,
             device=self.config.device,
             classes=self.config.classes,
+            image_size=self.config.image_size,
+            weak_fallback_below=self.config.confidence if continuity else None,
         )
 
         capture = cv2.VideoCapture(str(self.config.video_path))
@@ -123,8 +130,10 @@ class VideoPipeline:
             geolocator = FlatGroundGeolocator(camera,
                 camera_to_body_frd=calibration.get('camera_to_body_frd'),
                 camera_translation_body_frd_m=calibration.get('camera_translation_body_frd_m'),
-                surface_height_m=self.config.surface_height_m)
-        from .trajectory import GeoTrackFilter
+                surface_height_m=self.config.surface_height_m,
+                terrain_grade_north=self.config.terrain_grade_north,
+                terrain_grade_east=self.config.terrain_grade_east)
+        from .trajectory import GeoTrackFilter, local_offset
         geo_filter=GeoTrackFilter() if self.config.filter_geolocation else None
         map_registrar=None
         map_filter=GeoTrackFilter() if self.config.filter_geolocation else None
@@ -189,7 +198,8 @@ class VideoPipeline:
 
                 frame_started = time.perf_counter()
                 detections, annotated = tracker.track(frame)
-                detections = [d for d in detections if d.confidence >= self.config.confidence]
+                if continuity is None:
+                    detections = [d for d in detections if d.confidence >= self.config.confidence]
                 targets = self._geolocate_targets(
                     detections,
                     geolocator,
@@ -198,6 +208,15 @@ class VideoPipeline:
                     timestamp_s=timestamp_s,
                     anchor=self.config.geolocation_anchor,
                 )
+                if continuity is not None:
+                    project = None
+                    if sample is not None:
+                        def project(ground, movement):
+                            east, north = local_offset(*ground, (sample.latitude, sample.longitude)) + movement
+                            return geolocator.pixel_at_ground_offset(north, east, sample)
+
+                    targets, weak, predicted = continuity.update(targets, timestamp_s, project=project)
+                    annotated = annotate_continuity(cv2, frame, targets, weak, predicted)
                 if geo_filter is not None:
                     geo_filter.prune(timestamp_s)
                     for target in targets:
@@ -233,6 +252,15 @@ class VideoPipeline:
                     "targets": targets,
                     "synchronization": sync,
                 }
+                if continuity is not None:
+                    record["weak_track_observations"] = weak
+                    record["track_predictions"] = predicted
+                if geolocator is not None and (self.config.terrain_grade_north or self.config.terrain_grade_east):
+                    record["projection_surface"] = {
+                        "grade_north": self.config.terrain_grade_north,
+                        "grade_east": self.config.terrain_grade_east,
+                        "height_above_ground_m": self.config.surface_height_m,
+                    }
 
                 if json_file is not None:
                     json_file.write(

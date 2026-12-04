@@ -2,15 +2,46 @@ import unittest
 from pathlib import Path
 import yaml
 import tempfile
+import cv2
 from dataset_generator.validation import validate
 import numpy as np
 from dataset_generator.alignment import interpolate
-from dataset_generator.scene import calibration, camera_rotation, preflight, project, car_mesh
+from dataset_generator.scene import build, calibration, camera_rotation, preflight, project, car_mesh
 import xml.etree.ElementTree as ET
 from uav_monitoring.synchronization import euler_quaternion,quaternion_matrix
 
 
 class DatasetGeometryTests(unittest.TestCase):
+    def test_two_car_settings_reach_world_and_render_assets(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            mono_cam = root / 'Tools/simulation/gz/models/mono_cam'
+            mono_cam.mkdir(parents=True)
+            (mono_cam / 'model.sdf').write_text(
+                '<sdf><model><link><sensor><update_rate/><visualize/><camera>'
+                '<horizontal_fov/><image><width/><height/></image><clip><far/></clip>'
+                '</camera></sensor></link></model></sdf>'
+            )
+            capture = root / 'capture'
+            capture.mkdir()
+            scenario = {'id': '06', 'altitude_m': 40, 'camera_tilt_deg': 25,
+                        'lane_separation_m': 4, 'car_colors': ['red', 'blue']}
+            profile = {'width': 640, 'height': 360, 'fps': 10}
+            suite = {'duration_s': 30, 'seed': 42, 'hfov_deg': 100, 'px4_root': root}
+            preflight(scenario, profile, 100, 30)
+            world = ET.parse(build(capture, scenario, profile, suite, root / 'plugin.so'))
+            self.assertEqual(float(world.findtext('.//plugin[@name="DatasetSystem"]/lane_separation_m')), 4)
+            poses = [world.findtext(f'.//model[@name="car_0{i}"]/pose').split() for i in (1, 2)]
+            self.assertEqual([float(pose[1]) for pose in poses], [-2, 2])
+            meshes = [Path(world.findtext(f'.//model[@name="car_0{i}"]//mesh/uri')) for i in (1, 2)]
+            paints = [cv2.imread(str(mesh.parent / 'car.png'))[20, 20] for mesh in meshes]
+            self.assertGreater(paints[0][2], paints[0][0])
+            self.assertGreater(paints[1][0], paints[1][2])
+            with self.assertRaisesRegex(ValueError, 'car_colors'):
+                preflight(dict(scenario, car_colors=['blue']), profile, 100, 30)
+            with self.assertRaisesRegex(ValueError, 'lane_separation_m'):
+                preflight(dict(scenario, lane_separation_m=0), profile, 100, 30)
+
     def test_car_mesh_has_nondegenerate_triangles_and_uvs(self):
         with tempfile.TemporaryDirectory() as tmp:
             car_mesh(Path(tmp),42)
