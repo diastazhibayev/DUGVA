@@ -1,0 +1,30 @@
+version: 1
+base: configs/validation_flights.yaml
+scenes: configs/dataset_suite.yaml
+profile: configs/flight_coverage.yaml
+predictors: docs/results/bias_fit.json
+salt: hznu-maneuver-v1
+first_seed: 9401
+repeats: 4
+calibration_per_condition: 2
+gps_delay_ms: 110
+max_attempts: 2
+# [label, scenario, altitude m, off-nadir angle deg, commanded speed m/s when applicable]
+conditions:
+  - [pass_east, '02', 40, 0, 1]
+  - [pass_west, '02', 40, 0, -1]
+  - [pass_fast, '02', 40, 0, 2]
+  - [arc, '03', 35, 20, null]
+  - [arc_tilt, '03', 35, 30, null]
+  - [arc_high, '03', 45, 20, null]
+  - [parked, '01', 35, 0, null]
+  - [car_straight, '04', 35, 0, 3]
+  - [follow_turn, '05', 35, 0, null]
+  - [two_cars, '06', 40, 25, null]
+  - [high_stress, '04', 65, 0, 3]
+stress: high_stress
+split: "Shuffle four independent seeds within each condition using SHA-256, two for calibration and two for test. Shuffle acquisition separately. Exclude the four 65 m stress runs from calibration and report them separately."
+coverage: "One score per flight: maximum D² for ellipse, maximum horizontal error for fixed circle, over identical raw matches with reciprocal modal ID and an unfiltered position. For 95 percent use rank ceil(0.95*(n+1)) for each shape. Freeze before test analysis. Also show the nominal ellipse."
+comparison: "Primary: all usable points inside on a held-out flight and equal-flight mean area. Require at least as many whole-flight hits and smaller area for an observed advantage. Report success per opportunity, point hits, per-condition counts and paired changes. No automatic adoption or guarantee of exchangeability under stratification."
+transfer: "Use all frozen bias_fit predictors on the 40 new main flights. Require lower equal-flight mean squared error separately on passes (02) and remaining main conditions, no flight with >10 percent RMSE increase, no empty flights. Repeat as a stricter sensitivity analysis adding 4 stress runs to non-passes. No refitting."
+missing: "An empty calibration flight blocks both fits. An empty test flight is undefined and never a success. Retain all empty runs and count missing opportunities. Never retry for low coverage. Only technical capture failures allow one retry at the same seed."

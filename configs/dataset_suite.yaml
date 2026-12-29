@@ -1,0 +1,27 @@
+version: 1
+seed: 42
+magnetic_model: px4_wmm_physical
+duration_s: 30
+hfov_deg: 100
+max_gap_s: 0.04
+max_pair_wait_wall_s: 0.5
+wall_timeout_s: 1800
+px4_root: ~/PX4-Autopilot
+renderer: ogre
+render_environment:
+  GALLIUM_DRIVER: d3d12
+  MESA_D3D12_DEFAULT_ADAPTER_NAME: NVIDIA
+profiles:
+  low: {width: 640, height: 360, fps: 10}
+  balanced: {width: 1280, height: 720, fps: 15}
+  quality: {width: 1920, height: 1080, fps: 20}
+scenarios:
+  - {id: '01', name: parking_hover, altitude_m: 30, camera_tilt_deg: 0}
+  # A 150 m pass cannot keep one car visible at 40 m with this FOV.
+  # Slow the useful observation segment to 1 m/s, keeping the car in view.
+  - {id: '02', name: parking_pass, altitude_m: 40, camera_tilt_deg: 0, speed_m_s: 1}
+  - {id: '03', name: parking_arc, altitude_m: 35, camera_tilt_deg: 20}
+  # 3 m/s for 30 s requires 90 m coverage: use a wide, higher hover.
+  - {id: '04', name: road_straight, altitude_m: 65, camera_tilt_deg: 0, speed_m_s: 3}
+  - {id: '05', name: road_turn, altitude_m: 35, camera_tilt_deg: 0}
+  - {id: '06', name: road_two_targets, altitude_m: 40, camera_tilt_deg: 25}

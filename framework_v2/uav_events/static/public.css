@@ -1,0 +1,53 @@
+nav,.heading,.heading label,footer,#stats,#exceptions,#detail .row{display:flex;align-items:center;gap:8px}
+nav{margin:0 auto 0 20px}
+nav a,#csv{padding:8px 13px;text-decoration:none;border-radius:8px}
+nav a[aria-current]{background:var(--light);color:var(--teal)}
+#csv{border:1px solid var(--rule)}
+.heading,footer{justify-content:space-between;margin:22px 0;flex-wrap:wrap}
+.heading h2{font-size:23px;margin-bottom:4px}
+.heading p,.heading label,footer,#note{color:var(--quiet)}
+.heading label{font-weight:500}
+.heading select{color:var(--ink);font-weight:600;max-width:100%}
+.workspace{display:grid;grid-template-columns:minmax(0,1.72fr) minmax(365px,1fr);gap:16px;align-items:start}
+.workspace .footage{display:block}
+#which,#total{margin-left:auto}
+#screen{position:relative;background:#132a33;aspect-ratio:16/9}
+#photo,#pins,#missing{position:absolute;inset:0;width:100%;height:100%}
+#missing{display:grid;place-items:center;padding:20px;color:white;text-align:center}
+#pins button{position:absolute;transform:translate(-50%,-50%);padding:0;width:18px;min-height:18px;height:18px;border:2px solid white;outline:2px solid #003d36;border-radius:50%;box-shadow:0 0 0 2px #003d36,0 0 0 5px #0003;background:#02b69e33}
+#pins button:after{position:absolute;content:attr(data-label);top:-25px;font-size:11px;font-weight:700;background:#083b37;color:white;padding:1px 5px;border-radius:4px}
+#pins button[aria-pressed=true],#pins button:hover,#pins button:focus-visible{background:transparent;border-color:#ffd660;outline-color:#831;z-index:2}
+#pins button[aria-pressed=true]:after{background:#ffd660;color:#151c22}
+#pins button.edge:after{top:18px}
+#pins button.tiny{width:10px;height:10px;min-height:10px;box-shadow:none;outline-width:1px}
+#pins button.tiny:not([aria-pressed=true]):after{display:none}
+#player{display:flex;gap:6px;border-bottom:1px solid var(--rule);padding:10px 15px}
+#scrub{min-width:35px;width:100%;flex:1;accent-color:var(--teal)}
+#play{min-width:60px;border-radius:7px}
+#counter{font-size:13px;white-space:nowrap;color:var(--quiet)}
+#detail,#note{padding:16px 18px}
+#detail .row{flex-wrap:wrap;margin-bottom:8px}
+#detail .row strong{font-size:17px}
+#detail .row button:last-child{margin-left:auto}
+#detail p{font-size:13px;margin:4px 0;overflow-wrap:anywhere}
+#detail b{font-weight:600;color:var(--teal)}
+#stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px 18px}
+#stats span{display:block;font-size:13px;color:var(--quiet)}
+#stats strong{font-size:26px;font-weight:600;letter-spacing:-.03em}
+#groups{padding:4px 14px 10px}
+#groups .row{width:100%;border:0;background:transparent;display:grid;grid-template-columns:70px 1fr 74px;gap:10px;align-items:center;padding:6px 8px;border-radius:6px;text-align:left;min-height:34px;font-weight:500}
+#groups .row:hover,#groups .row[aria-pressed=true]{background:#e6f6f1;color:#07544c}
+#groups .bar{display:block;height:6px;background:#dfe8e8;border-radius:3px}
+#groups i{display:block;height:100%;background:#128274;border-radius:3px}
+#groups i.high{background:#bf652f}
+#groups .row span:last-child{text-align:right}
+#groups p{padding:4px 8px;font-size:12px;color:var(--quiet)}
+#exceptions{flex-wrap:wrap;margin:0 18px 12px}
+#exceptions:empty{display:none}
+#exceptions span{width:100%;color:#8c431f;font-size:13px}
+#exceptions button{color:#98400f;background:#fff6ee;border-color:#f0d2bc}
+#note{border-top:1px solid var(--rule);font-size:13px;background:#f9fbfb;line-height:1.6}
+footer{font-size:13px}
+footer a{color:var(--teal)}
+@media(max-width:940px){.workspace{grid-template-columns:minmax(0,1fr)}.mast{flex-wrap:wrap}nav{margin-left:4px}#stats{grid-template-columns:1fr 1fr}}
+@media(max-width:740px){nav{order:5;width:100%;margin:0}nav a{flex:1;text-align:center;padding:7px}#csv{margin-left:auto}#flights{order:6}.heading{margin:14px 0}.heading h2{font-size:21px}.heading label{flex-wrap:wrap}.heading select{font-size:13px}#player{padding:8px;gap:4px}#player button{padding:5px 8px}#pins button{width:12px;height:12px;min-height:12px}#pins button:after{font-size:10px;top:-21px}#groups .row{min-height:38px}}

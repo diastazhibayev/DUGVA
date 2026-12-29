@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Public datasets · Flight review</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="public.css">
+<script defer src="public.js"></script>
+</head>
+<body>
+<header><div class="shell mast">
+<svg class="brand" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+ <rect width="36" height="36" rx="10" fill="currentColor"/>
+ <path d="M7 24 17 8l2 12 10-6-8 14z" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>
+ <circle cx="17" cy="8" r="2.7" fill="#b6f6ca"/><circle cx="29" cy="14" r="2.7" fill="#b6f6ca"/>
+</svg>
+<h1>Flight review</h1>
+<nav aria-label="Public datasets">
+<a href="#berlin">TU Berlin</a><a href="#kim">Kim</a><a href="#powder">POWDER</a>
+</nav>
+<a href="/" id="flights" hidden>Flight collection</a>
+<a id="csv" download hidden>Download CSV</a>
+</div></header>
+<p id="failure" role="alert">Loading results…</p>
+<main class="shell" hidden>
+ <div class="heading">
+ <div><h2 id="study"></h2><p id="scope"></p></div>
+ <label>Method <select id="method"></select></label>
+ </div>
+ <div class="workspace">
+ <section class="panel footage">
+  <div class="panel-head"><h2 id="frameNum"></h2><span class="meta" id="clock"></span><span id="which" class="meta"></span></div>
+  <div id="screen"><img id="photo" alt=""><div id="pins"></div>
+   <div id="missing" hidden>Frame preview unavailable. Run prepare_public_frames.py to rebuild the local images.</div>
+  </div>
+  <div class="playbar" id="player">
+    <button id="prev" aria-label="Previous frame">◀</button>
+    <button id="play" class="action">Play</button>
+    <button id="next" aria-label="Next frame">▶</button>
+    <input type="range" id="scrub" min="0" step="1" aria-label="Frame index">
+    <span id="counter"></span>
+  </div>
+  <div id="detail" aria-live="polite"></div>
+ </section>
+ <section class="panel results">
+   <div class="panel-head"><h2 id="resultTitle"></h2><span class="meta" id="total"></span></div>
+   <div id="stats"></div>
+   <div id="groups"></div>
+   <div id="exceptions"></div>
+   <div id="note"></div>
+ </section>
+ </div>
+ <footer><span id="context"></span> <a id="sourceLink" target="_blank" rel="noopener noreferrer">Dataset source ↗</a></footer>
+</main>
+</body>
+</html>

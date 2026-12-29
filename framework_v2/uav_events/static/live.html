@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Live preview · UAV</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="live.css">
+  <script src="live.js" defer></script>
+</head>
+<body>
+  <header>
+    <div class="shell mast">
+      <svg class="brand" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <rect width="36" height="36" rx="10" fill="currentColor"/>
+        <path d="M7 24 17 8l2 12 10-6-8 14z" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>
+        <circle cx="17" cy="8" r="2.7" fill="#b6f6ca"/>
+        <circle cx="29" cy="14" r="2.7" fill="#b6f6ca"/>
+      </svg>
+      <h1>Live preview</h1>
+      <span class="mode">Read only</span>
+      <span id="status" role="status">Waiting for data</span>
+    </div>
+  </header>
+  <main class="shell">
+    <dl>
+      <div><dt>Source frame</dt><dd id="frame">—</dd></div>
+      <div><dt>Processing rate</dt><dd id="fps">—</dd></div>
+      <div><dt>Capture to result</dt><dd id="latency">—</dd></div>
+      <div><dt>Frames skipped</dt><dd id="skipped">—</dd></div>
+      <div><dt>Located objects</dt><dd id="located">—</dd></div>
+    </dl>
+    <div class="layout">
+      <section class="panel video">
+        <div class="head">
+          <h2 id="viewTitle">Processed frame</h2>
+          <span id="dimensions"></span>
+        </div>
+        <div id="stage">
+          <canvas id="picture" aria-label="Latest processed frame with tracked boxes"></canvas>
+          <span id="placeholder">Waiting for the first result…</span>
+        </div>
+        <div class="caption"><span id="elapsed">Source time unavailable</span><span id="age"></span></div>
+      </section>
+      <section class="panel list">
+        <div class="head">
+          <h2>Current objects</h2>
+          <span id="count">0</span>
+        </div>
+        <div class="tableWrap">
+          <table>
+            <thead><tr><th>Object</th><th>Position</th></tr></thead>
+            <tbody id="targets"></tbody>
+          </table>
+          <p id="empty">No results yet</p>
+        </div>
+        <p id="positionNote">Positions appear when camera geometry and pose are available.</p>
+      </section>
+    </div>
+    <footer>
+      <p>Each image and its boxes come from the same processed frame. This preview keeps the latest result only.</p>
+      <p id="skipNote">Skipped frames refer to the input stream. The browser may display fewer updates.</p>
+    </footer>
+  </main>
+</body>
+</html>

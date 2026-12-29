@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>My flights · Flight review</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="workspace.css"><script src="workspace.js" defer></script>
+</head>
+<body>
+<header><div class="wrap row">
+<svg width="36" height="36" viewBox="0 0 36 36" fill="none" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#006b5e"/><path d="M7 24 17 8l2 12 10-6-8 14z" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><circle cx="17" cy="8" r="2.7" fill="#b6f6ca"/><circle cx="29" cy="14" r="2.7" fill="#b6f6ca"/></svg>
+<strong>Flight review</strong><span class="status" id="device">Connecting…</span></div></header>
+<main class="wrap">
+<h1>My flights</h1>
+<p class="lead">Import a recording, inspect its tracks and add coordinates when you have a calibration.</p>
+<div class="grid">
+<section class="panel">
+<h2 id="newTitle">Import a flight</h2>
+<form id="plan">
+<div id="fileBox">
+<label class="choose" id="pick" for="video">
+<svg width="30" height="30" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.6"><path d="M12 16V3m-6 6 6-6 6 6M3 15v5h18v-5"/></svg>
+<span id="picked">Choose a recording</span><small>MP4, MOV or AVI · up to 4 GiB</small>
+<input id="video" type="file" accept=".mp4,.mov,.avi">
+</label>
+<label>Flight name<input id="title" maxlength="100" placeholder="Use the video name"></label>
+</div>
+<div id="previous" hidden></div>
+<label>Position source<select id="mode">
+<option value="video">Video only · add calibration later</option>
+<option value="relative">Relative to the drone</option>
+<option value="geographic">GPS and flight telemetry</option>
+</select></label>
+<div id="guide" class="hint">Start with boxes and IDs. After processing, use <b>Calibrate area</b> for local metres on a measured flat surface.</div>
+<fieldset id="pose" hidden>
+<label>Flight log · CSV<input type="file" accept=".csv" id="telemetry"></label>
+<p>Seconds on the video clock, altitude in metres above the surface, body angles in degrees. A fixed camera mount is required.</p>
+<code id="columns"></code>
+<div class="pair"><label>Clock offset (s)<input id="offset" type="number" value="0" step="any"></label>
+<label>Max gap (s)<input id="gap" type="number" value="0.5" step="any" min="0"></label></div>
+<p>The offset is added to every telemetry timestamp.</p>
+<label>Camera model<select id="source"><option value="camera">Calibration file</option><option value="fov">Fixed nadir · field of view</option></select></label>
+<label id="jsonBox">Camera JSON<input id="camera" type="file" accept=".json"></label>
+<div id="angles" class="pair" hidden><label>Horizontal (°)<input id="hfov" type="number" step="any" min="0" max="180"></label><label>Vertical (°)<input id="vfov" type="number" step="any" min="0" max="180"></label></div>
+<label class="row confirm"><input id="confirmed" type="checkbox">I verified the clock, height reference and fixed camera orientation.</label>
+</fieldset>
+<div class="row buttons"><button id="check">Check inputs</button><button id="start" class="primary" type="button" disabled>Process flight</button><button id="clearPlan" type="button" class="link">Reset</button></div>
+<div role="status" id="result" hidden></div>
+</form>
+</section>
+<div>
+<section class="panel" id="jobsCard" hidden><h2 id="progressTitle">Processing</h2><div id="jobs"></div></section>
+<section class="panel">
+<div class="row"><h2>Recordings</h2><span id="total"></span><button class="link" id="refresh">Refresh</button></div>
+<div id="library"></div>
+<div id="warnings" class="hint bad" hidden></div>
+</section>
+<p class="foot" id="storage"></p>
+</div>
+</div>
+</main>
+</body>
+</html>

@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Flight review · UAV</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header>
+    <div class="shell mast">
+      <svg class="brand" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <rect width="36" height="36" rx="10" fill="currentColor"/>
+        <path d="M7 24 17 8l2 12 10-6-8 14z" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>
+        <circle cx="17" cy="8" r="2.7" fill="#b6f6ca"/>
+        <circle cx="29" cy="14" r="2.7" fill="#b6f6ca"/>
+      </svg>
+      <h1>Flight review</h1>
+      <div class="flight">
+        <b id="runTitle"></b>
+        <label id="clipPicker" hidden>
+          <span id="clipLabel">Video</span>
+          <select id="clipSelect" aria-label="Select recording"></select>
+        </label>
+        <button id="swapView" hidden><span></span></button>
+        <span id="source" class="meta"></span>
+      </div>
+      <span id="status" class="quiet" role="status">Loading…</span>
+      <a id="workspaceLink" href="/" hidden>My flights</a>
+      <a id="publicLink" href="/public/" hidden>Public datasets</a>
+      <button class="action" id="export" data-icon="download">Export</button>
+    </div>
+  </header>
+  <p id="failure" role="alert" hidden></p>
+  <section id="agiSummary" class="shell" aria-label="AGI-Coop clip results" hidden>
+    <div class="scorebar">
+      <dl id="clipStats"></dl>
+      <div class="tools">
+        <button id="compareSize" title="Open the same frame at the other input size. Match the selected vehicle by reference ID when available." hidden></button>
+        <button id="maxError" hidden>Largest error</button>
+      </div>
+    </div>
+    <p class="quiet" id="evaluationNote">Clip totals · Box overlap (IoU) ≥ 0.50. Only matched pairs contribute to position errors.
+      <span id="strictNote" hidden>Strict success requires a detector match, consistent track ID and error ≤ 2 m. The total includes missed vehicles.</span>
+      <a href="https://doi.org/10.4231/FDXD-GR37" target="_blank" rel="noopener noreferrer">AGI-Coop</a>
+      calibrates cameras using annotated vehicles. These measurements show agreement with local X/Y labels. GPS accuracy remains untested.</p>
+    <p class="quiet" id="reviewNote" hidden>Predictions only · All tracks before scoring. Cameras use the supplied AGI-Coop calibration. Track IDs belong to this recording and detector setting.</p>
+    <div id="qualityControls" hidden>
+      <label>Map position
+        <select id="qualityLayer">
+          <option value="raw">Road surface</option>
+          <option value="raised">+0.75 m plane</option>
+          <option value="refined">+0.75 m and smoothing</option>
+          <option value="limited">Capped XY shift + smoothing</option>
+        </select>
+      </label>
+      <label><input type="checkbox" id="hideFlagged"> Hide flagged boxes <span id="flagCount"></span></label>
+      <label><input type="checkbox" id="hideEdges"> Hide persistently cropped tracks <span id="edgeCount"></span></label>
+      <span class="quiet" id="qualityStatus" role="status"></span>
+    </div>
+    <p id="viewMessage" role="status" hidden></p>
+  </section>
+  <main class="shell layout" hidden>
+    <section class="panel footage">
+      <div class="panel-head">
+        <h2>Video</h2><span class="meta" id="dimensions"></span><span class="meta" id="sourceFrame" hidden></span>
+        <div class="tools">
+          <button id="ids" aria-pressed="false" hidden>All IDs</button>
+          <button id="refBoxes" aria-pressed="false" title="Dashed outlines show the dataset reference boxes" hidden>Reference boxes</button>
+          <button class="icon" id="boxes" data-icon="box" aria-pressed="true" title="Bounding boxes and IDs"></button>
+          <button class="icon" id="bookmark" data-icon="bookmark" title="Bookmark frame"></button>
+          <button id="marker" data-icon="marker" aria-pressed="false">Mark point</button>
+        </div>
+      </div>
+      <div class="picture">
+        <canvas id="video" aria-label="Video frame. Select an object or mark a point."></canvas>
+        <button id="endPreview" hidden>Close preview</button>
+        <span class="note" id="videoHint" hidden></span>
+      </div>
+      <div class="playbar">
+        <button class="icon" id="prev" data-icon="prev" title="Previous frame (←)"></button>
+        <button class="icon action" id="play" data-icon="play" title="Play (Space)"></button>
+        <button class="icon" id="next" data-icon="next" title="Next frame (→)"></button>
+        <span class="clock" id="time"></span>
+        <input id="seek" type="range" min="0" max="0" value="0" aria-label="Go to frame">
+        <span class="quiet clock" id="end"></span>
+        <label class="frameField">Frame <input type="number" id="frame" min="0" step="1"></label>
+      </div>
+    </section>
+
+    <section class="panel space">
+      <div class="panel-head">
+        <h2>Trajectories</h2>
+        <div class="tools">
+          <button class="icon" id="ellipse" data-icon="ellipse" title="Estimated 95% region" aria-pressed="true"></button>
+          <button id="area" data-icon="area" aria-pressed="false">Select area</button>
+          <button class="icon" id="resetMap" data-icon="fit" title="Fit flight and clear area"></button>
+        </div>
+      </div>
+      <div class="mapview">
+        <canvas id="map" aria-label="Map in metres. Select a point on a track to open its frame."></canvas>
+        <span class="note" id="mapHint" hidden></span>
+        <div class="zoom">
+          <button class="icon" id="zoomIn" data-icon="plus" title="Zoom in"></button>
+          <button class="icon" id="zoomOut" data-icon="minus" title="Zoom out"></button>
+        </div>
+      </div>
+      <div class="mapFoot">
+        <span class="quiet" id="mapMode"></span>
+        <a href="./local_area.html" id="localSetup" hidden>Calibrate area</a>
+        <button id="focusTrack" data-icon="focus" title="Zoom to the selected estimate and its matched reference" hidden></button>
+        <span class="quiet" id="extent" hidden></span>
+        <button class="text" id="openVisits" hidden>Visits</button>
+        <button class="text" id="areaFirst" hidden>First match</button>
+        <button class="text" id="clearArea" data-icon="close" hidden>Clear area</button>
+      </div>
+    </section>
+
+    <section class="panel tracks">
+      <div class="panel-head">
+        <h2>Tracks</h2><span id="trackCount" class="counter"></span>
+        <div class="tools">
+          <button id="gap" data-icon="gap" title="Next gap in the selected track">Next gap</button>
+          <button id="filters" aria-expanded="false" aria-controls="criteria" data-icon="filter">Filters</button>
+        </div>
+      </div>
+      <form id="criteria" hidden>
+        <label>Class<select id="category"><option value="">All</option></select></label>
+        <label>ID<input id="query" type="number" min="0" step="1" placeholder="All"></label>
+        <label>Min. confidence (%)<input id="score" type="number" min="0" max="100" step="any" placeholder="0"></label>
+        <label>From (s)<input id="from" type="number" step="any" placeholder="Start"></label>
+        <label>To (s)<input id="to" type="number" step="any" placeholder="End"></label>
+        <button type="reset" class="icon" data-icon="reset" title="Reset all filters"></button>
+        <details id="bounds">
+          <summary>Area relative to the flight origin (m)</summary>
+          <div class="boundsFields">
+            <label>West (min E)<input type="number" id="west" step="any"></label>
+            <label>South (min N)<input type="number" id="south" step="any"></label>
+            <label>East (max E)<input type="number" id="east" step="any"></label>
+            <label>North (max N)<input type="number" id="north" step="any"></label>
+            <button type="button" id="applyBounds">Apply</button>
+          </div>
+        </details>
+      </form>
+      <div id="ruler"><span id="axis"></span></div>
+      <div id="rows" aria-label="Track list"></div>
+      <div class="legend">
+        <span><i class="located"></i>Located</span>
+        <span><i class="unlocated"></i>No position</span>
+        <span><i class="missing"></i>Gap</span>
+        <span><i class="filtered"></i>Filtered out</span>
+      </div>
+    </section>
+
+    <section class="panel inspector">
+      <div class="tabs">
+        <button class="text" id="objectTab" aria-pressed="true" aria-controls="details">Object</button>
+        <button class="text" id="reviewTab" aria-pressed="false" aria-controls="reviewPanel">Review track</button>
+        <button class="text" id="visitsTab" aria-pressed="false" aria-controls="visitsPanel" hidden>Area visits</button>
+        <button class="text" id="marksTab" aria-pressed="false" aria-controls="marks">Markers <span id="markCount" class="counter"></span></button>
+      </div>
+      <div id="details">
+        <div id="track">
+          <div class="summary">
+            <h2 id="selection"></h2>
+            <div class="tools">
+              <button class="icon" id="first" data-icon="prev" title="First observation"></button>
+              <button id="best" data-icon="focus">Best frame</button>
+              <button class="icon" id="last" data-icon="next" title="Last observation"></button>
+            </div>
+          </div>
+          <div id="reason" role="status" hidden></div>
+          <div id="projection" hidden>
+            <button id="compareProjection" aria-pressed="false" aria-controls="projectionData">Compare projections</button>
+            <div id="projectionData" hidden>
+              <dl id="planePoints"></dl>
+              <p>Both estimates use the same box centre. The shift shows sensitivity to height. It does not measure accuracy.</p>
+            </div>
+          </div>
+          <dl id="metrics"></dl>
+        </div>
+        <p id="noSelection" hidden></p>
+      </div>
+      <div class="logPanel" id="reviewPanel" hidden>
+        <div class="summary">
+          <h2 id="reviewTitle"></h2>
+          <label class="switch"><input type="checkbox" id="classChanges">Class changes</label>
+        </div>
+        <div class="logCounts" id="reviewCounts"></div>
+        <p class="quiet" id="reviewHelp"></p>
+        <div id="episodes" class="logList" aria-label="Track events"></div>
+      </div>
+      <div class="logPanel" id="visitsPanel" hidden>
+        <div class="summary">
+          <h2 id="visitTitle">Area visits</h2>
+          <button id="saveVisits" data-icon="download">CSV</button>
+        </div>
+        <p class="quiet">All tracks, regardless of filters. Each row covers consecutive frames inside the area. Outside frames bound a crossing only when adjacent.</p>
+        <div id="visits" class="logList" aria-label="Observations in the selected area"></div>
+      </div>
+      <div id="marks" hidden></div>
+    </section>
+  </main>
+  <dialog id="saveDialog">
+    <form id="save">
+      <h2 id="saveTitle">Mark point</h2>
+      <div class="meta" id="saveWhere"></div>
+      <label>Note<input id="note" autocomplete="off" maxlength="200" placeholder="e.g. Check this section of road"></label>
+      <p id="saveError" role="alert" hidden></p>
+      <div class="tools">
+        <button type="button" data-close>Cancel</button>
+        <button type="submit" class="action">Save</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="downloadDialog">
+    <div class="summary">
+      <h2>Export</h2>
+      <button class="icon" data-icon="close" data-close title="Close"></button>
+    </div>
+    <p class="quiet">Exports include the full recording, regardless of active filters.</p>
+    <p class="quiet" id="qualityExport" hidden>CSV and JSONL include the original and refined positions and review flags. Area visits use the selected map layer and all tracks.</p>
+    <a href="api/export/jsonl" download>Frame records<b>JSONL</b></a>
+    <a href="api/export/csv" download>Observation table<b>CSV</b></a>
+    <a href="api/export/geojson" download>Geographic positions<b>GeoJSON</b></a>
+    <a href="api/export/kml" download>Geographic positions<b>KML</b></a>
+    <a href="api/export/markers" download>Notes and points<b>Markers</b></a>
+  </dialog>
+  <div id="message" role="status" hidden></div>
+</body>
+</html>

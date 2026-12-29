@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Условия съёмки · Gazebo / PX4 / Blender</title>
+<style>
+:root{color-scheme:light dark;--bg:#f5f6f4;--fg:#172a32;--muted:#4d666e;--line:#d5dddc;--surface:white;--brand:#006459;--active:#e1f3ed}
+@media(prefers-color-scheme:dark){:root{--bg:#101922;--fg:#edf5f9;--muted:#acc1ce;--line:#304450;--surface:#172530;--brand:#75e4c9;--active:#203f41}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 "Segoe UI",sans-serif}
+main{max-width:1580px;margin:auto;padding:clamp(15px,3vw,46px)}
+header,.bar,.time,figure>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+h1{font-size:clamp(27px,3.2vw,42px);letter-spacing:-.03em;margin:0 0 10px}h2{margin:0;font-size:21px}
+small,p,.desc{color:var(--muted)}p{margin:10px 0 18px}.brand{font-size:12px;letter-spacing:.14em;color:var(--brand);font-weight:700}
+nav{display:flex;gap:6px;flex-wrap:wrap}button,select{font:inherit;background:var(--surface);border-radius:9px;border:1px solid var(--line);color:inherit;padding:8px 14px;min-height:42px}
+button[aria-pressed=true],#play{font-weight:600;background:var(--active);color:var(--brand);border-color:var(--brand)}
+button:hover,select:hover{border-color:var(--brand)}
+#panes{display:grid;gap:15px;grid-template-columns:repeat(var(--cols),minmax(0,1fr))}
+figure{margin:0;background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+figure>div:first-child{padding:14px;gap:6px}figure small{font-variant-numeric:tabular-nums}
+.view{position:relative;aspect-ratio:16/9;background:#101820}
+video,canvas{width:100%;height:100%;position:absolute;inset:0;display:block}
+.time{margin:0 0 16px;font-variant-numeric:tabular-nums;gap:12px}#play{min-width:100px}
+input[type=range]{flex:1 1 180px;min-width:80px;accent-color:var(--brand)}#mark{min-width:128px}
+label{display:flex;align-items:center;gap:8px}
+dl{margin:0;padding:4px 15px 12px;font-variant-numeric:tabular-nums}
+dl div{display:flex;justify-content:space-between;align-items:baseline;gap:8px;border-bottom:1px solid var(--line);padding:6px 0}
+dl div:last-child{border:none}dt{color:var(--muted)}dd{margin:0;text-align:right;font-weight:600}
+p.note{font-size:14px;max-width:100ch}#problem{color:var(--brand)}
+@media(max-width:950px){#panes{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}}
+@media(max-width:620px){.time{gap:6px}.time label{width:100%}input[type=range]{order:5;flex-basis:100%}button,select{min-height:44px}main{padding:14px}}
+</style></head>
+<body><main>
+<header><div class="brand">SIMULATION V2 &nbsp; / &nbsp; GAZEBO · PX4 · BLENDER</div><small>1920 × 1080 &nbsp; · &nbsp; 10 кадров/с &nbsp; · &nbsp; 6 с</small></header>
+<h1>Как условия съёмки влияют на результат</h1>
+<div class="bar"><nav aria-label="Условие съёмки" id="modes"></nav>
+<label>Повтор <select id="rep"><option value="1">1</option><option value="2">2</option></select></label></div>
+<p id="desc" aria-live="polite"></p>
+<div class="time">
+<button type="button" id="play">Пуск</button>
+<input type="range" id="frame" min="0" max="59" value="35" step="1" aria-label="Кадр сравнения">
+<output id="mark"></output>
+<label>Рамки <select id="layer"><option value="1">YOLO</option><option value="2">BoT-SORT</option><option value="0">Эталон</option><option value="-1">Скрыть</option></select></label>
+</div>
+<div id="problem" role="alert"></div><div id="panes"></div>
+<p class="note">Таблицы относятся ко всем 60 кадрам выбранного повтора. «Лишние» — ошибочные рамки класса car. Другие классы транспорта посчитаны отдельно. Для ошибки координат учитываются только принятые пары «кадр, машина». Видео для просмотра уменьшены вдвое по каждой оси.</p>
+</main>
+<script>
+const db=/* DATA */null
+const $=id=>document.getElementById(id)
+const modes={
+ altitude:['Высота','Камера направлена вниз. Один автомобиль движется со скоростью 3 м/с. Для каждой высоты использованы отдельные полёты.'],
+ uav_speed:['Скорость БПЛА','Дрон летит на восток на высоте 40 м. Камера направлена вниз, автомобиль стоит. Скорости взяты из задания полёта.'],
+ tilt:['Наклон камеры','Один полёт на высоте 40 м, две машины едут навстречу. Меняется угол от надира. Крепление повёрнуто одинаково в сцене и в расчёте по PX4.'],
+ light:['Освещение','Один полёт на высоте 40 м при наклоне камеры 25°. Положение машин, ракурс и экспозиция одинаковы.'],
+ car_speed:['Скорость машин','Один полёт на высоте 40 м при наклоне камеры 25°. Для двух ускоренных вариантов изменены траектории автомобилей. Частота кадров сохранена.']
+}
+const labels={height35:'35 м',height65:'65 м',uav1:'1 м/с',uav2:'2 м/с',tilt10:'10°',tilt35:'35°',cloud:'Облачно',sunset:'Низкое солнце',car3:'3 м/с',car6:'6 м/с'}
+const fmt=(v,n=3)=>v==null?'—':v.toFixed(n).replace('.',',')
+let group='altitude',frame=35,playing=false,items=[],tick=0
+function label(key){return key==='base'?({tilt:'25°',light:'День',car_speed:'0,65 м/с'})[group]:labels[key]}
+function draw(item,n){
+ const ctx=item.canvas.getContext('2d'),mode=Number($('layer').value)
+ ctx.clearRect(0,0,1920,1080)
+ if(mode<0)return
+ const color=['#63ffba','#ffd24c','#65e4ff'][mode]
+ const size=Math.max(24,Math.min(47,1920/Math.max(1,item.canvas.clientWidth)*11))
+ ctx.font='bold '+size+'px Segoe UI, sans-serif'
+ const used=item.data.frames[n][mode].map(([x,y,r,b])=>[x,y,r-x,b-y])
+ for (const [x,y,r,b,name] of item.data.frames[n][mode]){
+   ctx.strokeStyle='#12212a';ctx.lineWidth=7;ctx.strokeRect(x,y,r-x,b-y)
+   ctx.strokeStyle=color;ctx.lineWidth=4;ctx.strokeRect(x,y,r-x,b-y)
+   const w=ctx.measureText(name).width+16,h=size+12,left=Math.min(x,1920-w)
+   const spots=[]
+   for(let step=0;step<10;step++){
+     const up=y-5-h-step*(h+3),down=b+5+step*(h+3)
+     spots.push(...((y+b)/2>540?[down,up]:[up,down]))
+   }
+   const top=spots.find(t=>t>=0&&t+h<=1080&&!used.some(([u,v,s,q])=>u<left+w&&u+s>left&&v<t+h&&v+q>t))
+   if(top===undefined)continue
+   used.push([left,top,w,h]);ctx.fillStyle='rgba(8,22,32,.92)';ctx.fillRect(left,top,w,h)
+   ctx.fillStyle=color;ctx.fillText(name,left+8,top+size)
+ }
+}
+function setFrame(n){
+ frame=n;$('frame').value=n
+ $('mark').textContent='Кадр '+n+' / '+(db.n-1)+' · '+fmt(n/db.fps,1)+' с'
+ for(const item of items){
+   if(item.video.readyState>0&&Math.floor(item.video.currentTime*db.fps+1e-5)!==n) item.video.currentTime=(n+.05)/db.fps
+   draw(item,n)
+ }
+}
+function stop(){playing=false;clearTimeout(tick);$('play').textContent='Пуск'}
+function next(t){
+ if(!playing)return
+ if(items.every(m=>m.video.readyState>=2&&!m.video.seeking)){
+  setFrame((frame+1)%db.n)
+ }
+ tick=setTimeout(next,1000/db.fps)
+}
+function display(){
+ stop();clearTimeout(tick);items=[];$('problem').textContent=''
+ const keys=[...db.groups[group]]
+ if(group==='tilt')keys.unshift(keys.splice(1,1)[0])
+ $('desc').textContent=modes[group][1]
+ for(const btn of $('modes').children)btn.setAttribute('aria-pressed',String(btn.value===group))
+ $('panes').replaceChildren();$('panes').style.setProperty('--cols',keys.length)
+ for(const k of keys){
+   const id=k+'_'+$('rep').value,d=db.runs[id]
+   if(!d)continue
+   const fig=document.createElement('figure')
+   fig.innerHTML='<div><h2>'+label(k)+'</h2><small>Полёт '+d.seed+'</small></div><div class="view"><video muted playsinline preload="auto"></video><canvas width="1920" height="1080"></canvas></div><dl></dl>'
+   const metrics=[['Верные детекции',d.tp+' / '+d.total],['Лишние · другие классы',d.fp+' · '+d.other],
+   ['IDF1 · HOTA',fmt(d.idf1)+' · '+fmt(d.hota)],['Смены ID',d.swaps],['Координаты',d.accepted+' / '+d.total],
+   ['В пределах 1 м',d.within+' / '+d.total],['RMSE · P95, м',fmt(d.rmse)+' · '+fmt(d.p95)]]
+   fig.querySelector('dl').innerHTML=metrics.map(([m,v])=>'<div><dt>'+m+'</dt><dd>'+v+'</dd></div>').join('')
+   const video=fig.querySelector('video'),canvas=fig.querySelector('canvas'),it={video,canvas,data:d}
+   items.push(it);$('panes').append(fig)
+   video.muted=true;video.setAttribute('aria-label',label(k))
+   video.onloadedmetadata=()=>{video.currentTime=(frame+.05)/db.fps}
+   video.onseeked=()=>draw(it,frame)
+   video.onerror=()=>{$('problem').textContent='Для просмотра распакуйте архив целиком и оставьте папку clips рядом с Explore.html.';stop()}
+   video.src='clips/'+id+'.mp4'
+ }
+ setFrame(frame)
+}
+for(const [key,[name]] of Object.entries(modes)){
+ const btn=document.createElement('button')
+ btn.value=key;btn.textContent=name;btn.onclick=()=>{group=key;display()};$('modes').append(btn)
+}
+$('rep').onchange=display
+$('layer').onchange=()=>setFrame(frame)
+$('frame').oninput=e=>{stop();clearTimeout(tick);setFrame(Number(e.target.value))}
+$('play').onclick=()=>{clearTimeout(tick);if(playing){stop();return}playing=true;$('play').textContent='Пауза';next()}
+window.addEventListener('resize',()=>items.forEach(it=>draw(it,frame)))
+display()
+</script></body></html>

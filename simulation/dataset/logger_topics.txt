@@ -1,0 +1,23 @@
+# Timing experiment log, interval in milliseconds, uORB instance.
+# Zero interval preserves every publication available to the logger.
+vehicle_attitude 0 0
+vehicle_local_position 0 0
+vehicle_odometry 0 0
+vehicle_imu 0 0
+sensor_combined 0 0
+estimator_status 0 0
+estimator_selector_status 0 0
+vehicle_global_position 0 0
+vehicle_gps_position 0 0
+vehicle_status 0 0
+vehicle_land_detected 0 0
+home_position 0 0
+vehicle_command 0 0
+vehicle_command_ack 0 0
+offboard_control_mode 0 0
+trajectory_setpoint 0 0
+failsafe_flags 0 0
+vehicle_attitude_setpoint 20 0
+vehicle_rates_setpoint 20 0
+actuator_motors 20 0
+cpuload 100 0

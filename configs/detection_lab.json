@@ -1,0 +1,15 @@
+{
+  "backend": "detection_lab.core:ultralytics_factory",
+  "weights": "yolo11n.pt",
+  "source": "datasets/VisDrone2019-DET-val/images",
+  "classes": [2, 5, 7],
+  "confidence": 0.3,
+  "match_iou": 0.5,
+  "device": "cpu",
+  "image_size": 640,
+  "sequence": false,
+  "preview_every": 30,
+  "min_precision": 0.9,
+  "min_recall": 0.9,
+  "max_miss_frames": 2
+}

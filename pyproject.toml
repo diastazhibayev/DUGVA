@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "uav-ai-monitoring"
+version = "0.1.0"
+description = "Development of an Al-Based Framework for Detection, Tracking, and Geolocation of Ground Objects in UAV Video"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.115,<1",
+  "numpy>=1.26,<3",
+  "opencv-python>=4.9,<5",
+  "ultralytics>=8.3,<9",
+  "uvicorn[standard]>=0.30,<1",
+]
+
+[project.optional-dependencies]
+evaluation = ["trackeval==1.3.0", "ultralytics==8.4.159"]
+mapping = ["rasterio>=1.4,<2"]
+learned-mapping = ["rasterio>=1.4,<2", "kornia>=0.8,<1"]
+simulation = [
+  "pymavlink>=2.4.49,<3",
+  "pyulog>=1.1,<2",
+  "PyYAML>=6,<7",
+]
+dev = [
+  "httpx>=0.27,<1",
+  "pytest>=8,<9",
+]
+
+[project.scripts]
+uav-monitor = "uav_monitoring.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+uav_monitoring = ["static/*.html", "configs/*.yaml"]
+
+[tool.pytest.ini_options]
+addopts = "-ra"
+testpaths = ["tests"]

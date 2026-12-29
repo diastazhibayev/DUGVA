@@ -1,0 +1,5 @@
+.work/
+*.sqlite*
+__pycache__/
+node_modules/
+*.log

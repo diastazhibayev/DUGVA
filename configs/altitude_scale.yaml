@@ -1,0 +1,13 @@
+# Replication after observing transfer 8301. No threshold search or selection on new flights.
+seeds: [8401, 8402]
+scenario: '04'
+reference: 960_strict
+candidate: 1280_strict
+prior: docs/results/altitude_rescue_8203.json
+required_per_flight:
+  minimum_extra_hits: 12
+  max_false_ids: 0
+  max_tracked_fp: 2
+  max_detector_fp: 6
+  distance_m: 1.0
+  frames: 120

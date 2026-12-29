@@ -1,0 +1,60 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+
+# Environments and local settings
+.venv/
+.venv-wsl/
+venv/
+.env
+
+# Editors and operating systems
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Model weights and exported engines
+*.pt
+*.onnx
+*.engine
+
+# Large media and generated results
+*.mp4
+*.avi
+*.mov
+runs/
+outputs/
+!data/video/README.md
+datasets/
+.tmp/
+deliverables/
+
+# Local research archive and private recordings
+/docs/
+/data/
+/tmp/
+/output/
+/framework_v2/results/
+/framework_v2/*_RU.md
+/framework_v2/preview*.png
+*.doc
+*.docx
+*.ppt
+*.pptx
+*.pdf
+*.zip
+*.bundle
+*.mkv
+*.webm
+*.ulg
+*.tlog
+*.sqlite*
+*.pem
+*.key
+.env.*

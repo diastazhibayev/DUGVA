@@ -1,0 +1,61 @@
+// Integration check against a loopback workspace with trusted weights and a short video.
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const [url, source, preview] = process.argv.slice(2);
+assert(['127.0.0.1','localhost'].includes(new URL(url).hostname));
+assert(fs.existsSync(source));
+(async()=>{
+  const native = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+  const browser = await chromium.launch({executablePath:process.env.CHROME_PATH || (fs.existsSync(native)?native:undefined)});
+  const page = await browser.newPage({viewport:{width:1380,height:900}});
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  try {
+    page.setDefaultTimeout(15000);
+    await page.goto(url);
+    await page.waitForFunction(()=>document.querySelector('#device').textContent.includes('Local inference'));
+    await page.setInputFiles('#video',source);
+    await page.fill('#title','Import test · simulated video and test telemetry');
+    await page.click('#check');
+    await page.waitForFunction(()=>!document.querySelector('#start').disabled||document.querySelector('#result').classList.contains('bad'));
+    console.log(await page.innerText('#result'));
+    assert(await page.isEnabled('#start'));
+    await page.click('#start');
+    await page.waitForFunction(()=>document.querySelector('#jobs a,#jobs .bad,#result.bad'),null,{timeout:300000});
+    assert.equal(await page.locator('#result.bad').count(),0,await page.locator('#result').textContent());
+    console.log(await page.innerText('#jobs'));
+    assert.equal(await page.locator('#jobs .bad').count(),0);
+    const flight = await page.locator('#jobs a').getAttribute('href');
+    const res = await page.request.get(new URL(flight+'api/session',url).href);
+    const {meta,frames} = await res.json();
+    assert.equal(meta.mode,'video');assert.equal(meta.status,'finished');
+    assert.equal(frames.length,meta.expected);
+    assert(frames.every(f=>f.targets.every(t=>t.latitude==null && t.longitude==null)));
+    console.log(meta.stats);
+    if(preview)await page.screenshot({path:preview});
+    await page.click('#jobs a');
+    await page.waitForSelector('#video[data-frame]');
+    await page.click('#workspaceLink');
+    await page.locator('#library article').first().getByText('Add telemetry').click();
+    await page.setInputFiles('#telemetry',{name:'example.csv',mimeType:'text/csv',buffer:Buffer.from(
+       'timestamp,latitude,longitude,altitude,roll,pitch,yaw\n0,47,8,50,0,0,0\n0.2,47,8,50,0,0,0\n')});
+    await page.selectOption('#source','fov');
+    await page.fill('#hfov','90');await page.fill('#vfov','60');await page.check('#confirmed');
+    await page.click('#check');
+    await page.waitForFunction(()=>!document.querySelector('#start').disabled||document.querySelector('#result').classList.contains('bad'));
+    assert.match(await page.innerText('#result'),/2 poses/);
+    await page.click('#start');
+    await page.waitForFunction(()=>document.querySelector('#jobs a,#jobs .bad'));
+    assert.equal(await page.locator('#jobs .bad').count(),0);
+    const child = await page.locator('#jobs a').getAttribute('href');
+    assert.notEqual(child,flight);
+    const out = await (await page.request.get(new URL(child+'api/session',url).href)).json();
+    assert.equal(out.meta.mode,'geographic');
+    assert.equal(out.meta.provenance.parent,meta.run_id);
+    assert.equal(out.frames[0].synchronization.status,'interpolated');
+    if(out.frames.at(-1).timestamp>.2)assert.equal(out.frames.at(-1).synchronization.status,'unavailable');
+    assert.deepEqual(errors,[]);
+    console.log('Import, session review, telemetry replay and synchronization passed');
+  } finally {await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1});

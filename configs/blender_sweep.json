@@ -1,0 +1,318 @@
+{
+  "first_frame": 30,
+  "frames": 60,
+  "fps": 10,
+  "width": 1920,
+  "height": 1080,
+  "samples": 10,
+  "scene_seed": 707,
+  "lights": {
+    "day": {
+      "sun": 3.3,
+      "color": [
+        1,
+        0.93,
+        0.82
+      ],
+      "angle": 0.035,
+      "ray": [
+        0.4,
+        0.6,
+        -1
+      ],
+      "sky": [
+        0.66,
+        0.8,
+        1
+      ],
+      "strength": 0.48
+    },
+    "overcast": {
+      "sun": 0,
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "angle": 0.35,
+      "ray": [
+        0.4,
+        0.6,
+        -1
+      ],
+      "sky": [
+        0.84,
+        0.91,
+        1
+      ],
+      "strength": 0.82
+    },
+    "low_sun": {
+      "sun": 2.8,
+      "color": [
+        1,
+        0.54,
+        0.28
+      ],
+      "angle": 0.018,
+      "ray": [
+        1,
+        0.25,
+        -0.22
+      ],
+      "sky": [
+        0.46,
+        0.59,
+        1
+      ],
+      "strength": 0.15
+    }
+  },
+  "contrasts": {
+    "altitude": [
+      "height35",
+      "height65"
+    ],
+    "uav_speed": [
+      "uav1",
+      "uav2"
+    ],
+    "tilt": [
+      "base",
+      "tilt10",
+      "tilt35"
+    ],
+    "light": [
+      "base",
+      "cloud",
+      "sunset"
+    ],
+    "car_speed": [
+      "base",
+      "car3",
+      "car6"
+    ]
+  },
+  "runs": [
+    {
+      "id": "height35_1",
+      "seed": 9429,
+      "scenario": "04",
+      "altitude_m": 35,
+      "uav_speed_m_s": 0,
+      "car_speed_m_s": 3,
+      "mount_deg": 0,
+      "light": "day"
+    },
+    {
+      "id": "height65_1",
+      "seed": 9441,
+      "scenario": "04",
+      "altitude_m": 65,
+      "uav_speed_m_s": 0,
+      "car_speed_m_s": 3,
+      "mount_deg": 0,
+      "light": "day"
+    },
+    {
+      "id": "uav1_1",
+      "seed": 9401,
+      "scenario": "02",
+      "altitude_m": 40,
+      "uav_speed_m_s": 1,
+      "car_speed_m_s": 0,
+      "mount_deg": 0,
+      "light": "day"
+    },
+    {
+      "id": "uav2_1",
+      "seed": 9409,
+      "scenario": "02",
+      "altitude_m": 40,
+      "uav_speed_m_s": 2,
+      "car_speed_m_s": 0,
+      "mount_deg": 0,
+      "light": "day"
+    },
+    {
+      "id": "base_1",
+      "seed": 9437,
+      "scenario": "06",
+      "altitude_m": 40,
+      "uav_speed_m_s": 0,
+      "car_speed_m_s": 0.65,
+      "mount_deg": 25,
+      "light": "day"
+    },
+    {
+      "id": "tilt10_1",
+      "seed": 9437,
+      "scenario": "06",
+      "altitude_m": 40,
+      "uav_speed_m_s": 0,
+      "car_speed_m_s": 0.65,
+      "mount_deg": 10,
+      "light": "day"
+    },
+    {
+      "id": "tilt35_1",
+      "seed": 9437,
+      "scenario": "06",
+      "altitude_m": 40,
+      "uav_speed_m_s": 0,
+      "car_speed_m_s": 0.65,
+      "mount_deg": 35,
+      "light": "day"
+    },
+    {
+      "id": "cloud_1",
+      "seed": 9437,
+      "scenario": "06",
+      "altitude_m": 40,
+      "uav_speed_m_s": 0,
+      "car_speed_m_s": 0.65,
+      "mount_deg": 25,
+      "light": "overcast"
+    },
+    {
+      "id": "sunset_1",
+      "seed": 9437,
+      "scenario": "06",
+      "altitude_m": 40,
+      "uav_speed_m_s": 0,
+      "car_speed_m_s": 0.65,
+      "mount_deg": 25,
+      "light": "low_sun"
+    },
+    {
+      "id": "car3_1",
+      "seed": 9437,
+      "scenario": "06",
+      "altitude_m": 40,
+      "uav_speed_m_s": 0,
+      "car_speed_m_s": 3,
+      "mount_deg": 25,
+      "light": "day"
+    },
+    {
+      "id": "car6_1",
+      "seed": 9437,
+      "scenario": "06",
+      "altitude_m": 40,
+      "uav_speed_m_s": 0,
+      "car_speed_m_s": 6,
+      "mount_deg": 25,
+      "light": "day"
+    },
+    {
+      "id": "height35_2",
+      "seed": 9430,
+      "scenario": "04",
+      "altitude_m": 35,
+      "uav_speed_m_s": 0,
+      "car_speed_m_s": 3,
+      "mount_deg": 0,
+      "light": "day"
+    },
+    {
+      "id": "height65_2",
+      "seed": 9442,
+      "scenario": "04",
+      "altitude_m": 65,
+      "uav_speed_m_s": 0,
+      "car_speed_m_s": 3,
+      "mount_deg": 0,
+      "light": "day"
+    },
+    {
+      "id": "uav1_2",
+      "seed": 9402,
+      "scenario": "02",
+      "altitude_m": 40,
+      "uav_speed_m_s": 1,
+      "car_speed_m_s": 0,
+      "mount_deg": 0,
+      "light": "day"
+    },
+    {
+      "id": "uav2_2",
+      "seed": 9410,
+      "scenario": "02",
+      "altitude_m": 40,
+      "uav_speed_m_s": 2,
+      "car_speed_m_s": 0,
+      "mount_deg": 0,
+      "light": "day"
+    },
+    {
+      "id": "base_2",
+      "seed": 9438,
+      "scenario": "06",
+      "altitude_m": 40,
+      "uav_speed_m_s": 0,
+      "car_speed_m_s": 0.65,
+      "mount_deg": 25,
+      "light": "day"
+    },
+    {
+      "id": "tilt10_2",
+      "seed": 9438,
+      "scenario": "06",
+      "altitude_m": 40,
+      "uav_speed_m_s": 0,
+      "car_speed_m_s": 0.65,
+      "mount_deg": 10,
+      "light": "day"
+    },
+    {
+      "id": "tilt35_2",
+      "seed": 9438,
+      "scenario": "06",
+      "altitude_m": 40,
+      "uav_speed_m_s": 0,
+      "car_speed_m_s": 0.65,
+      "mount_deg": 35,
+      "light": "day"
+    },
+    {
+      "id": "cloud_2",
+      "seed": 9438,
+      "scenario": "06",
+      "altitude_m": 40,
+      "uav_speed_m_s": 0,
+      "car_speed_m_s": 0.65,
+      "mount_deg": 25,
+      "light": "overcast"
+    },
+    {
+      "id": "sunset_2",
+      "seed": 9438,
+      "scenario": "06",
+      "altitude_m": 40,
+      "uav_speed_m_s": 0,
+      "car_speed_m_s": 0.65,
+      "mount_deg": 25,
+      "light": "low_sun"
+    },
+    {
+      "id": "car3_2",
+      "seed": 9438,
+      "scenario": "06",
+      "altitude_m": 40,
+      "uav_speed_m_s": 0,
+      "car_speed_m_s": 3,
+      "mount_deg": 25,
+      "light": "day"
+    },
+    {
+      "id": "car6_2",
+      "seed": 9438,
+      "scenario": "06",
+      "altitude_m": 40,
+      "uav_speed_m_s": 0,
+      "car_speed_m_s": 6,
+      "mount_deg": 25,
+      "light": "day"
+    }
+  ]
+}

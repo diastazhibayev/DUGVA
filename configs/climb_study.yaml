@@ -1,0 +1,27 @@
+version: 1
+base: configs/validation_flights.yaml
+scenes: configs/dataset_suite.yaml
+profile: configs/flight_coverage.yaml
+vertical_until_m: 5
+max_attempts: 2
+arms:
+  direct: [0, 110]
+  vertical: [5, 110]
+  direct_zero: [0, 0]
+  vertical_zero: [5, 0]
+blocks:
+  - [9201, east, [direct, vertical, vertical_zero, direct_zero]]
+  - [9202, west, [vertical, direct_zero, direct, vertical_zero]]
+  - [9203, west, [direct_zero, vertical_zero, vertical, direct]]
+  - [9204, east, [vertical_zero, direct, direct_zero, vertical]]
+  - [9205, east, [vertical, direct_zero, direct, vertical_zero]]
+  - [9206, west, [direct, vertical, vertical_zero, direct_zero]]
+  - [9207, two_cars, [direct_zero, vertical_zero, vertical, direct]]
+  - [9208, two_cars, [vertical_zero, direct, direct_zero, vertical]]
+intervention: "Keep XY at the local origin until the estimated height reaches 5 m. Command the same final altitude throughout ascent. Both modes keep the same route, yaw and stabilization rule."
+timing_factor: "Independent simulation-only EKF2_GPS_DELAY of 110 or 0 ms, verified from ULog. Compare the two factors within each seed, including their interaction."
+primary: "Absolute mean roll error of PX4 FRD relative to Gazebo converted to NED, on all 120 frames of each straight pass. Compare vertical vs direct at 110 ms, and direct_zero vs direct with direct departure."
+gate: "For each primary contrast require lower absolute mean roll error in every straight pair and at least 50 percent median relative reduction. Report both contrasts at both settings and the interaction. Never automatically enable a setting."
+secondary: "Camera tilt, pitch, heading, roll error on first frame, oracle pixel RMSE over all opportunities, strict ID availability and RMSE, within 0.5 and 1 m per expected, IDF1 and HOTA. Report both transfer blocks separately."
+transfer: "Two cars, same settings, fixed hover with 25 degree mount. Compare mean pitch error magnitude and oracle pixel RMSE in each pair. No selection by transfer outcomes."
+exclusions: "Retry only failed technical validation or wrong frame count with identical settings and seed. Keep empty and low recall flights, no substitution or new thresholds."

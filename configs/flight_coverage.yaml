@@ -1,0 +1,20 @@
+# Prospective single-route study. Frozen before any of these recordings.
+version: 1
+base: configs/validation_flights.yaml
+route: '02'
+seed_start: 9101
+seed_count: 39
+calibration_count: 19
+test_count: 20
+randomization: hznu-pass-v1
+cutoff: 0.95
+reference_d2: 5.991464547107979
+maximum_attempts: 2
+primary: "All identified positions in one 12 s pass have D^2 <= q. Equal flight weight."
+population: "Raw box match, reciprocal unique modal track ID, valid unfiltered coordinate."
+missing: "No usable observations: keep the flight, report undefined coverage. Withhold q if any calibration flight is empty."
+incomplete: "Only invalid technical captures may be repeated, same seed. Stop analysis if any planned capture is absent."
+comparison: "Fixed pointwise Gaussian ellipse and flightwise rank threshold. Report area, availability, pointwise and whole-flight coverage."
+vision: {imgsz: 960, tracker: botsort_motion.yaml, confidence: 0.30, nms_iou: 0.70, classes: [3, 4, 5, 8]}
+weights_sha256: 97d78d933f46d693f68817fca253c728444aafcec92be42c86ad703ed67d40d5
+uncertainty: configs/uncertainty_example.json

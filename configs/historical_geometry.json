@@ -1,0 +1,34 @@
+{
+  "src/uav_monitoring/synchronization.py": {
+    "current": "f0bbba28081388b5962cd3b79ca7b861ec37e6e35461d9eb7bc149b598e2be0c",
+    "historical": "b95589270e4e444453e95e2b9858237311b62014cb9477b6b39da9aa42b15922",
+    "changes": [
+      [
+        46,
+        59,
+        ""
+      ],
+      [
+        60,
+        61,
+        "    r = quaternion_matrix(q)\n    return tuple(map(math.degrees, (\n        math.atan2(r[2, 1], r[2, 2]),\n        math.asin(float(np.clip(-r[2, 0], -1, 1))),\n        math.atan2(r[1, 0], r[0, 0]),\n    )))\n"
+      ]
+    ]
+  },
+  "src/dataset_generator/prepare_framework.py": {
+    "current": "5d0b6f3b73ebd91b26df54d680bdf728638b086e9ddefa1894d59324144085b9",
+    "historical": "e8d4d4236a50ba9214116d1fc8d2c6a9384536e1c1c098906518b942eb3d007b",
+    "changes": [
+      [
+        16,
+        17,
+        ""
+      ],
+      [
+        31,
+        32,
+        "    angles = tuple(map(math.degrees, (\n        math.atan2(rotation[2, 1], rotation[2, 2]),\n        math.asin(float(np.clip(-rotation[2, 0], -1, 1))),\n        math.atan2(rotation[1, 0], rotation[0, 0]))))\n"
+      ]
+    ]
+  }
+}

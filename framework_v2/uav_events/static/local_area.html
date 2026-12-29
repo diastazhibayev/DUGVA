@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Local calibration · Flight review</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./local_area.css">
+  <script src="./local_area.js" defer></script>
+</head>
+<body>
+  <header>
+    <div class="shell top">
+      <a href="./" class="back">← Flight review</a>
+      <span id="run">Opening recording…</span>
+      <button id="load">Load setup</button>
+      <input type="file" id="loadFile" accept=".json" hidden>
+      <button id="save">Save setup</button>
+    </div>
+  </header>
+  <main class="shell">
+    <div class="intro">
+      <h1>Calibrate a local area</h1>
+      <p>Use six fixed ground marks on a flat site. Coordinates stay in local metres. The original recording is preserved.</p>
+    </div>
+    <div class="columns">
+      <section class="media panel">
+        <div class="bar">
+          <h2>1 · Mark the frame</h2>
+          <span id="cursor"></span>
+        </div>
+        <div id="display">
+          <img id="photo" alt="Selected frame of this flight" draggable="false">
+          <svg id="marks" aria-hidden="true"></svg>
+          <canvas id="glass" width="125" height="125" hidden></canvas>
+        </div>
+        <div class="timeline">
+          <button id="prev" aria-label="Previous frame">←</button>
+          <input type="range" id="seek" step="1" min="0" aria-label="Seek to frame">
+          <button id="next" aria-label="Next frame">→</button>
+          <label>Frame <input type="number" id="frame" min="0" step="1" value="0"></label>
+          <span id="last"></span>
+        </div>
+        <div class="below">
+          <p id="guide" role="status">Pick four corners in perimeter order, then two separate check markers.</p>
+          <div id="chips" aria-label="Marked frames"></div>
+          <button id="clear" disabled>Clear this frame</button>
+        </div>
+      </section>
+      <div class="rail">
+        <section class="panel controls">
+          <div class="bar">
+            <h2>2 · Enter measured positions</h2>
+            <span class="badge" id="count">0 / 6</span>
+          </div>
+          <div class="inset">
+            <p>Click a row to adjust a mark. Use the same points and site coordinates in every marked frame.</p>
+            <details id="rectangle">
+              <summary>Fill corners of a measured rectangle</summary>
+              <div class="grid">
+                <label>AB (m)<input id="length" type="number" min="0" step="any"></label>
+                <label>AD (m)<input id="depth" type="number" min="0" step="any"></label>
+                <button id="fill">Set A–D</button>
+              </div>
+            </details>
+            <table>
+              <thead><tr><th>Point</th><th>X (m)</th><th>Y (m)</th><th>Pixel</th></tr></thead>
+              <tbody id="coords"></tbody>
+            </table>
+            <p>Checks E and F must be independent of A–D. Measure both inside the site, preferably on opposite sides of the zone boundary.</p>
+          </div>
+        </section>
+        <section class="panel controls">
+          <div class="bar"><h2>3 · Check and project</h2></div>
+          <div class="inset">
+            <div class="settings">
+              <label>Check limit (m)<input type="number" id="limit" min="0" step="any" placeholder="Set before testing"></label>
+              <label>Vehicle pixel<select id="anchor">
+                <option value="center">Box centre</option>
+                <option value="bottom_center">Bottom centre</option>
+              </select></label>
+            </div>
+            <label class="option"><input id="rectified" type="checkbox">Frames are already lens-corrected</label>
+            <div id="lensGroup"><label>Otherwise load camera JSON with K and distortion<input type="file" id="lens" accept=".json"></label><span id="lensInfo"></span></div>
+            <label class="option"><input id="track" type="checkbox">Track marks forward from each marked frame</label>
+            <p id="scope">Only marked frames will have local positions.</p>
+            <div class="actions">
+              <button id="verify">Check marks</button>
+              <button id="launch" class="primary" disabled>Create local run</button>
+            </div>
+            <div id="feedback" role="status" aria-live="polite"></div>
+            <div id="results"></div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

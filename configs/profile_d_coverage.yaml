@@ -1,0 +1,7 @@
+# Fixed before capture. Keep all flight-level scoring rules from flight_coverage.yaml.
+arm: vertical_zero
+seed_start: 9301
+randomization: hznu-pass-d-v1
+comparison: "On 20 held-out eastbound passes report whole-flight hits, point hits, availability, covered per 2400 targets, mean area and exact intervals. Compare the unchanged Gaussian reference, the previous fixed cutoff and the rank-19 cutoff fitted only on 19 new profile D passes."
+scope: "One simulated route in profile D. No tuning on control flights, pooling with the original campaign, or automatic change of defaults."
+previous_fit: docs/results/coverage95_fit.json

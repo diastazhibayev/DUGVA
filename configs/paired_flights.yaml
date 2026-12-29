@@ -1,0 +1,18 @@
+# Ordered protocol. One seed per pair. Negative speed mirrors the pass in time, yaw stays north.
+base: configs/validation_flights.yaml
+development: [404, 505, 606, 707]
+pairs: [8101, 8102, 8103, 8104, 8105]
+calibration:
+  - [8201, '01']
+  - [8202, '03']
+  - [8203, '04']
+  - [8204, '05']
+transfer:
+  - [8301, '04']
+  - [8302, '05']
+  - [8303, '06']
+scenes: configs/dataset_suite.yaml
+sign_test: "Opposite signs of mean east residual in at least four of five pairs"
+fit: "Equal flight weights. Frozen design. No target truth as a predictor."
+report: "Raw, constant, lag, ridge. Keep baseline unless both paired and transfer mean MSE improve and no transfer flight worsens >10 percent in RMSE."
+uncertainty: "Raw prediction only, per-flight maximum of squared Mahalanobis distance. Report rank at 80 and 95 percent. Withhold unsupported quantiles."

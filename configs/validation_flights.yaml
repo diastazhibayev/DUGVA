@@ -1,0 +1,18 @@
+version: 1
+seed: 303
+magnetic_model: px4_wmm_physical
+duration_s: 12
+hfov_deg: 100
+max_gap_s: 0.04
+max_pair_wait_wall_s: 0.5
+wall_timeout_s: 600
+px4_root: ~/PX4-Autopilot
+renderer: ogre
+render_environment:
+  GALLIUM_DRIVER: d3d12
+  MESA_D3D12_DEFAULT_ADAPTER_NAME: NVIDIA
+profiles:
+  low: {width: 640, height: 360, fps: 10}
+scenarios:
+  - {id: '02', name: parking_pass, altitude_m: 40, camera_tilt_deg: 0, speed_m_s: 1}
+  - {id: '03', name: parking_arc, altitude_m: 35, camera_tilt_deg: 20}

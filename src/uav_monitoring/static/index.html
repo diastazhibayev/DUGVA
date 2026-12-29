@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Development of an Al-Based Framework for Detection, Tracking, and Geolocation of Ground Objects in UAV Video</title>
+  <style>
+    :root { color-scheme: dark; --bg:#081019; --panel:#111d29; --line:#263747; --muted:#8fa4b8; --text:#ecf4fb; --blue:#52b6ff; --cyan:#51e3c2; --red:#ff6d78; --amber:#ffc861; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; background:radial-gradient(circle at 20% 0,#122b3d 0,transparent 35%),var(--bg); color:var(--text); font:14px/1.45 Inter,ui-sans-serif,system-ui,sans-serif; }
+    header { min-height:68px; gap:16px; flex-wrap:wrap; display:flex; align-items:center; justify-content:space-between; padding:0 28px; border-bottom:1px solid var(--line); background:rgba(8,16,25,.86); backdrop-filter:blur(12px); }
+    h1 { margin:6px 0; flex:1 1 480px; font-size:17px; letter-spacing:.04em; }
+    h1 small { display:block; color:var(--muted); font-size:10px; font-weight:500; letter-spacing:.16em; text-transform:uppercase; }
+    .status { display:flex; gap:8px; align-items:center; padding:7px 11px; border:1px solid var(--line); border-radius:999px; color:var(--muted); text-transform:uppercase; font-size:11px; letter-spacing:.08em; }
+    .dot { width:7px; height:7px; border-radius:50%; background:var(--muted); box-shadow:0 0 0 4px rgba(143,164,184,.1); }
+    .status.running .dot { background:var(--cyan); box-shadow:0 0 0 4px rgba(81,227,194,.12); }
+    .status.error .dot, .status.incomplete .dot { background:var(--red); }
+    main { max-width:1500px; margin:auto; padding:20px 28px 36px; display:grid; grid-template-columns:minmax(0,2fr) minmax(300px,1fr); gap:18px; }
+    .panel { background:linear-gradient(145deg,rgba(20,34,48,.96),rgba(13,25,36,.96)); border:1px solid var(--line); border-radius:14px; overflow:hidden; box-shadow:0 16px 40px rgba(0,0,0,.18); }
+    .panel-title { min-height:45px; display:flex; align-items:center; justify-content:space-between; padding:0 16px; border-bottom:1px solid var(--line); font-size:11px; font-weight:700; letter-spacing:.13em; text-transform:uppercase; color:#c8d8e5; }
+    .video { position:relative; min-height:360px; background:#03070b; display:grid; place-items:center; }
+    .video img { display:block; width:100%; max-height:68vh; object-fit:contain; }
+    .waiting { position:absolute; color:var(--muted); letter-spacing:.08em; }
+    .stats { display:grid; grid-template-columns:repeat(3,1fr); border-top:1px solid var(--line); }
+    .metric { padding:13px 16px; border-right:1px solid var(--line); }
+    .metric:last-child { border:0; }
+    .metric b { display:block; font-size:19px; font-variant-numeric:tabular-nums; }
+    .metric span,.label { color:var(--muted); text-transform:uppercase; font-size:9px; letter-spacing:.12em; }
+    .telemetry { padding:8px 16px 15px; display:grid; grid-template-columns:1fr 1fr; column-gap:20px; }
+    .datum { display:flex; justify-content:space-between; gap:12px; padding:9px 0; border-bottom:1px solid rgba(38,55,71,.65); font-variant-numeric:tabular-nums; }
+    .datum span:first-child { color:var(--muted); }
+    .error { display:none; margin:12px 16px 16px; padding:10px 12px; border:1px solid rgba(255,109,120,.4); background:rgba(255,109,120,.08); border-radius:8px; color:#ffb7bd; overflow-wrap:anywhere; }
+    .wide { grid-column:1/-1; }
+    .lower { display:grid; grid-template-columns:minmax(300px,.8fr) minmax(520px,1.2fr); gap:18px; }
+    .map-wrap { min-height:310px; padding:12px; }
+    canvas { width:100%; height:286px; border-radius:9px; background:#09131d; }
+    .table-wrap { overflow:auto; max-height:330px; }
+    table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+    th { position:sticky; top:0; background:#122130; color:var(--muted); font-size:9px; letter-spacing:.1em; text-transform:uppercase; text-align:left; }
+    th,td { padding:10px 12px; border-bottom:1px solid rgba(38,55,71,.7); white-space:nowrap; }
+    td.track { color:var(--cyan); font-weight:700; }
+    .empty { color:var(--muted); text-align:center; padding:45px 12px; }
+    @media(max-width:900px) { main { grid-template-columns:1fr; padding:14px; } .wide { grid-column:auto; } .lower { grid-template-columns:1fr; } header { padding:0 16px; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Development of an Al-Based Framework for Detection, Tracking, and Geolocation of Ground Objects in UAV Video<small>Ground station · BoT-SORT</small></h1>
+    <div id="connection" class="status"><span class="dot"></span><span id="statusText">Connecting</span></div>
+  </header>
+  <main>
+    <section class="panel">
+      <div class="panel-title"><span>Tracked video</span><span id="videoTime">00:00.000</span></div>
+      <div class="video"><span id="waiting" class="waiting">Waiting for annotated frames…</span><img id="feed" src="/video-feed" alt="Annotated UAV video stream"></div>
+      <div class="stats">
+        <div class="metric"><b id="frameCount">0</b><span>Processed frames</span></div>
+        <div class="metric"><b id="fps">—</b><span>Processing FPS</span></div>
+        <div class="metric"><b id="targetCount">0</b><span>Visible targets</span></div>
+      </div>
+    </section>
+    <aside class="panel">
+      <div class="panel-title"><span>UAV telemetry</span><span id="frameId">Frame —</span></div>
+      <div class="telemetry">
+        <div class="datum"><span>Latitude</span><span id="lat">—</span></div>
+        <div class="datum"><span>Longitude</span><span id="lon">—</span></div>
+        <div class="datum"><span>Altitude AGL</span><span id="alt">—</span></div>
+        <div class="datum"><span>Telemetry time</span><span id="telemetryTime">—</span></div>
+        <div class="datum"><span>Roll</span><span id="roll">—</span></div>
+        <div class="datum"><span>Pitch</span><span id="pitch">—</span></div>
+        <div class="datum"><span>Yaw</span><span id="yaw">—</span></div>
+        <div class="datum"><span>Synchronization</span><span id="syncStatus">—</span></div>
+        <div class="datum"><span>Mean / RMSE</span><span id="accuracy">—</span></div>
+        <div class="datum"><span>Evaluated / total</span><span id="coverage">—</span></div>
+      </div>
+      <div id="error" class="error"></div>
+    </aside>
+    <section class="wide lower">
+      <div class="panel">
+        <div class="panel-title"><span>Local target map</span><span>North ↑ · East →</span></div>
+        <div class="map-wrap"><canvas id="map"></canvas></div>
+      </div>
+      <div class="panel">
+        <div class="panel-title"><span>Current targets</span><span id="targetLabel">0 observations</span></div>
+        <div class="table-wrap">
+          <table><thead><tr><th>Track</th><th>Class</th><th>Confidence</th><th>Latitude</th><th>Longitude</th><th>N / E offset</th><th>Error (m)</th><th>Truth object / status</th></tr></thead><tbody id="targets"></tbody></table>
+          <div id="empty" class="empty">No tracked targets in the current frame</div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script>
+    const byId = id => document.getElementById(id);
+    const connection = byId('connection');
+    const feed = byId('feed');
+    let finalState = false;
+    let lastTargets = [];
+    feed.onload = () => { byId('waiting').style.display = 'none'; };
+    const fixed = (value, digits=2) => Number.isFinite(value) ? Number(value).toFixed(digits) : '—';
+    function duration(seconds) {
+      if (!Number.isFinite(seconds)) return '—';
+      const mins = Math.floor(seconds / 60), rest = seconds - mins * 60;
+      return `${String(mins).padStart(2,'0')}:${rest.toFixed(3).padStart(6,'0')}`;
+    }
+    function setStatus(status) {
+      connection.className = `status ${status}`;
+      byId('statusText').textContent = status;
+      finalState = ['finished', 'stopped', 'incomplete', 'error'].includes(status);
+    }
+    function renderTargets(targets) {
+      const body = byId('targets'); body.replaceChildren();
+      byId('empty').style.display = targets.length ? 'none' : 'block';
+      byId('targetLabel').textContent = `${targets.length} observation${targets.length === 1 ? '' : 's'}`;
+      for (const target of targets) {
+        const row = document.createElement('tr');
+        const values = [
+          target.tracking_id == null ? 'pending' : `#${target.tracking_id}`,
+          target.class ?? '—', fixed(target.confidence,3), fixed(target.latitude,7),
+          fixed(target.longitude,7), `${fixed(target.north_m,1)} / ${fixed(target.east_m,1)} m`,
+          fixed(target.evaluation?.error_m,2),
+          `${target.evaluation?.object || ''} ${target.evaluation?.status || 'not evaluated'}`
+        ];
+        values.forEach((value,index) => { const cell=document.createElement('td'); cell.textContent=value; if(index===0) cell.className='track'; row.appendChild(cell); });
+        body.appendChild(row);
+        row.title = target.evaluation?.reason || target.geolocation_error || '';
+      }
+      lastTargets = targets; drawMap(targets);
+    }
+    function drawMap(targets) {
+      const canvas=byId('map'), ratio=window.devicePixelRatio||1, w=canvas.clientWidth, h=canvas.clientHeight;
+      canvas.width=w*ratio; canvas.height=h*ratio; const ctx=canvas.getContext('2d'); ctx.scale(ratio,ratio);
+      ctx.clearRect(0,0,w,h); const cx=w/2, cy=h/2;
+      ctx.strokeStyle='#1d3345'; ctx.lineWidth=1;
+      for(let i=1;i<5;i++){ const x=w*i/5, y=h*i/5; ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke();ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke(); }
+      ctx.strokeStyle='#496276'; ctx.beginPath();ctx.moveTo(cx,0);ctx.lineTo(cx,h);ctx.moveTo(0,cy);ctx.lineTo(w,cy);ctx.stroke();
+      const offsets=targets.filter(t=>Number.isFinite(t.north_m)&&Number.isFinite(t.east_m));
+      const truths=offsets.filter(t=>Number.isFinite(t.evaluation?.truth_north_m)&&Number.isFinite(t.evaluation?.truth_east_m));
+      const extent=Math.max(10,...offsets.flatMap(t=>[Math.abs(t.north_m),Math.abs(t.east_m)]),...truths.flatMap(t=>[Math.abs(t.evaluation.truth_north_m),Math.abs(t.evaluation.truth_east_m)]))*1.2;
+      const scale=Math.min(w,h)/(2*extent);
+      ctx.fillStyle='#52b6ff'; ctx.beginPath();ctx.moveTo(cx,cy-8);ctx.lineTo(cx-7,cy+7);ctx.lineTo(cx+7,cy+7);ctx.closePath();ctx.fill();
+      ctx.font='11px system-ui';
+      offsets.forEach(t=>{ const x=cx+t.east_m*scale,y=cy-t.north_m*scale;ctx.fillStyle='#51e3c2';ctx.beginPath();ctx.arc(x,y,5,0,Math.PI*2);ctx.fill();ctx.fillStyle='#dceaf4';ctx.fillText(t.tracking_id==null?t.class:`#${t.tracking_id}`,x+8,y-7); });
+      truths.forEach(t=>{ const e=t.evaluation,x=cx+e.truth_east_m*scale,y=cy-e.truth_north_m*scale;ctx.strokeStyle='#ffc861';ctx.strokeRect(x-4,y-4,8,8);ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(cx+t.east_m*scale,cy-t.north_m*scale);ctx.stroke(); });
+      ctx.fillStyle='#ffc861';ctx.fillText('Square: truth / line: error',8,16);
+      ctx.fillStyle='#7890a4'; ctx.fillText(`±${extent.toFixed(0)} m`,8,h-9);
+    }
+    function apply(snapshot) {
+      setStatus(snapshot.status || 'unknown');
+      byId('frameCount').textContent=snapshot.processed_frames ?? 0;
+      byId('fps').textContent=fixed(snapshot.processing_fps,1);
+      byId('frameId').textContent=snapshot.frame_id == null?'Frame —':`Frame ${snapshot.frame_id}`;
+      byId('videoTime').textContent=duration(snapshot.video_timestamp);
+      const u=snapshot.uav||{};
+      const a=snapshot.accuracy||{}, sync=snapshot.synchronization||{};
+      byId('syncStatus').textContent=sync.status||'—';
+      byId('syncStatus').title=sync.reason||JSON.stringify(sync);
+      byId('accuracy').textContent=`${fixed(a.mean_error_m)} / ${fixed(a.rmse_m)} m`;
+      byId('coverage').textContent=Object.keys(a).length ? `${a.evaluated||0} / ${a.observations||0}` : 'No reference annotations';
+      byId('lat').textContent=fixed(u.latitude,7); byId('lon').textContent=fixed(u.longitude,7);
+      byId('alt').textContent=Number.isFinite(u.altitude)?`${fixed(u.altitude,1)} m`:'—';
+      byId('telemetryTime').textContent=Number.isFinite(u.timestamp)?`${fixed(u.timestamp,3)} s`:'—';
+      for(const key of ['roll','pitch','yaw']) byId(key).textContent=Number.isFinite(u[key])?`${fixed(u[key],2)}°`:'—';
+      const targets=snapshot.targets||[]; byId('targetCount').textContent=targets.length; renderTargets(targets);
+      const error=byId('error'); error.textContent=snapshot.error||''; error.style.display=snapshot.error?'block':'none';
+    }
+    function connect() {
+      const protocol=location.protocol==='https:'?'wss:':'ws:';
+      const socket=new WebSocket(`${protocol}//${location.host}/ws`);
+      socket.onopen=()=>{ if(!finalState) setStatus('connected'); };
+      socket.onmessage=event=>{ try { apply(JSON.parse(event.data)); } catch(error) { console.error(error); } };
+      socket.onerror=()=>{ if(!finalState) setStatus('error'); };
+      socket.onclose=()=>{ if(!finalState){ setStatus('disconnected'); setTimeout(connect,1500); } };
+    }
+    window.addEventListener('resize',()=>drawMap(lastTargets)); drawMap([]); connect();
+  </script>
+</body>
+</html>

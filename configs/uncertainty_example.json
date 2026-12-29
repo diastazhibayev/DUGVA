@@ -1,0 +1,5 @@
+{
+  "pixel_u_px": 2.0, "pixel_v_px": 2.0, "altitude_m": 0.5,
+  "roll_deg": 0.3, "pitch_deg": 0.3, "yaw_deg": 1.0,
+  "north_m": 0.5, "east_m": 0.5, "time_s": 0.02
+}
