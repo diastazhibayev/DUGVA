@@ -8,10 +8,19 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 RESULTS = ROOT / "docs/results/public_geolocation"
+EXPORTS = {"berlin": "errors.csv", "kim": "points.csv", "powder": "pavement.csv"}
 REFERENCE = ROOT / "datasets/public_geolocation/tu_berlin/marker_localization_3D/reference.csv"
 # Frame 600 is the template in scripts/public_powder.py. The CSV starts at 601.
 # Keep these six seed pixels here to avoid importing the video processing stack.
 MARKS = ((1739, 1164), (1682, 1211), (1874, 1294), (1817, 1352), (2044, 1457), (1983, 1525))
+
+
+def available():
+    """The study viewer opens all three recorded studies as a single collection."""
+    return (all((RESULTS / name / filename).is_file()
+                for name, export in EXPORTS.items() for filename in (export, "summary.json"))
+            and all((RESULTS / "berlin" / filename).is_file()
+                    for filename in ("predictions.csv", "seeds.csv")))
 
 
 def _rows(path):

@@ -15,6 +15,7 @@ from uav_events.server import LocalServer, StudyServer
 from uav_events.sessions import DB, _make, png
 from uav_events.store import Store
 from uav_monitoring.config import PipelineConfig
+from study_archive import requires_studies
 
 
 class Catalog(unittest.TestCase):
@@ -71,11 +72,36 @@ class Catalog(unittest.TestCase):
         finally:
             conn.close()
 
+    def test_flights_without_studies(self):
+        self.start()
+        archive = self.root / "missing"
+        with patch("uav_events.public_data.RESULTS", archive):
+            for partial in (False, True):
+                if partial:
+                    (archive / "berlin").mkdir(parents=True)
+                    (archive / "berlin/errors.csv").touch()
+                session = self.request("/clips/new_1080/api/session")
+                self.assertFalse(session["public_datasets"])
+                self.assertEqual(session["meta"]["source_id"], "new_1080")
+                self.request("/public/berlin/data", status=404)
+                self.request("/public/kim/results.csv", status=404)
+                self.request("/clips/new_1080/api/frame/0")
+
+    @requires_studies
     def test_studies_from_flight_collection(self):
         self.start()
         self.assertTrue(self.request("/clips/new_1080/api/session")["public_datasets"])
         self.assertTrue(self.request("/public/kim/data")["has_flights"])
         self.assertIn(b"public.js", self.request("/public/"))
+
+    @requires_studies
+    def test_standalone_studies_load_recorded_results(self):
+        self.server = StudyServer()
+        self.serve_in_thread()
+        for name in ("berlin", "kim", "powder"):
+            path = "/public/" + name + "/"
+            self.assertFalse(self.request(path + "data")["has_flights"])
+            self.assertIn(b",", self.request(path + "results.csv"))
 
     def test_standalone_studies_are_read_only(self):
         self.server = StudyServer()
@@ -83,8 +109,6 @@ class Catalog(unittest.TestCase):
         self.assertEqual(self.request("/", status=302), "/public/")
         for name in ("berlin", "kim", "powder"):
             path = "/public/" + name + "/"
-            self.assertFalse(self.request(path + "data")["has_flights"])
-            self.assertIn(b",", self.request(path + "results.csv"))
             self.request(path + "data", "POST", status=405)
             self.request(path + "results.csv", "DELETE", status=405)
         for path in ("/api/session", "/public/kim/1.jpg", "/public/berlin/99.jpg",

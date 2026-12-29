@@ -8,18 +8,37 @@ DUGVA helps you follow a vehicle through a drone recording and estimate where it
 
 ## Quick start
 
-Use Python 3.11 or 3.12. The following commands run from the repository root in Bash or WSL.
+Use Bash on Linux or Ubuntu in WSL with Git, Python 3.11 or 3.12 and the matching `venv` package. The first install needs internet access. On Ubuntu 24.04 the prerequisites are `git python3 python3-venv libgl1 libglib2.0-0t64`.
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -e ".[dev]" -r framework_v2/edge_requirements.txt
-python framework_v2/workspace.py --open --model /path/to/yolo11n.pt --classes 2,3,5,7
+git clone https://github.com/diastazhibayev/DUGVA.git
+cd DUGVA
+bash scripts/setup_cpu.sh
+bash scripts/start_cpu.sh
 ```
 
-Replace the model path with a trusted local checkpoint. The class IDs above select cars, motorcycles, buses and trucks for COCO weights. For a VisDrone checkpoint with zero-based labels, use `--classes 3,4,5,8` for cars, vans, trucks and buses.
+Setup creates `.venv-dugva`, installs CPU builds of PyTorch and torchvision, and checks the [official YOLO11n checkpoint](https://github.com/ultralytics/assets/releases/download/v8.3.0/yolo11n.pt) against the SHA-256 digest in [prepare_demo.py](scripts/prepare_demo.py). Demo files stay in `framework_v2/.work/demo_inputs/`. If you already have the checkpoint, place it there as `yolo11n.pt` before setup.
 
-The app listens on [127.0.0.1:8791](http://127.0.0.1:8791). Select **Choose a recording → Video only → Check inputs → Process flight** to review your first video. The local library lives in `framework_v2/.work/my_flights`. Press Ctrl+C in the terminal to stop the server.
+Open [127.0.0.1:8791](http://127.0.0.1:8791) if the browser does not open automatically. Press Ctrl+C to stop the server. For subsequent launches, run just `bash scripts/start_cpu.sh`. The local library lives in `framework_v2/.work/my_flights`.
+
+### Try a recording
+
+1. Select **Choose a recording** and open `bus.mp4` from the demo folder. On Linux, press Ctrl+H to show the hidden `.work` folder. In WSL, run `wslpath -w "$PWD/framework_v2/.work/demo_inputs"` from the repository root and paste the resulting path into the Windows file picker.
+2. Select **Video only → Check inputs → Process flight → Open result**. Look for one bus across ten frames. The track has no GPS coordinates yet.
+3. Return to the library and select **Add telemetry** on that recording. Choose **GPS and flight telemetry**, attach `telemetry.csv` and select **Fixed nadir · field of view**. Enter 75° horizontal and 90° vertical. Keep the clock offset at 0 seconds and maximum gap at 0.5 seconds.
+4. Confirm the demo settings, select **Check inputs → Reproject** and open the new result. Under **Export**, download **Observation table**. The CSV should contain latitude and longitude for all ten frames.
+
+The clip repeats the Ultralytics bus photo. The telemetry describes a stationary aircraft at 50 m above ground. These artificial inputs exercise the workflow and cannot measure real-world accuracy.
+
+### Bring your own video
+
+Choose your recording instead of `bus.mp4`. Start with **Video only** unless you have matching telemetry or ground control points. Never reuse the demo telemetry or camera angles on a real flight.
+
+The default COCO class IDs `2,3,5,7` select cars, motorcycles, buses and trucks. To use a trusted local VisDrone checkpoint with zero-based labels for cars, vans, trucks and buses, run the following command from the repository root after setup.
+
+```bash
+.venv-dugva/bin/python framework_v2/workspace.py --open --model /path/to/best.pt --classes 3,4,5,8
+```
 
 ## Flight review
 
@@ -62,12 +81,15 @@ The [event engine](framework_v2/uav_events/engine.py) lets vision and pose proce
 
 ## Validation
 
-Run these checks without flight recordings or neural network weights after installation.
+Run the public checks from the repository root. They need no flight recordings or neural network weights. The test reports identify skipped checks for missing archives and optional integrations.
 
 ```bash
-python -m pytest -q tests/test_geolocation.py tests/test_telemetry.py
-PYTHONPATH=framework_v2 python -m unittest discover -s framework_v2/tests -p test_engine.py
+source .venv-dugva/bin/activate
+python -m pytest -q tests
+python framework_v2/check.py
 ```
+
+Use `python -m pytest -q tests -m 'not archive'` to exclude archived results even when present. For an audit with the original files available, run `DUGVA_REQUIRE_ARCHIVES=1 python -m pytest -q tests -m archive` and `python framework_v2/check.py --full`. These commands require the research archive under `docs/results/`, including the optional Berlin, Kim and POWDER studies under `public_geolocation/`. The full workspace check also requires the local flight 707 recording and model. Missing evidence causes an audit failure.
 
 The research workflow evaluates detection and identity continuity on VisDrone, vehicle positions on AGI-Coop and the full pipeline in controlled Gazebo/PX4 flights rendered with Blender. AGI-Coop calibration uses vehicle annotations, so its position comparisons cannot establish accuracy against independent GPS measurements.
 

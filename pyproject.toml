@@ -28,6 +28,8 @@ simulation = [
 dev = [
   "httpx>=0.27,<1",
   "pytest>=8,<9",
+  "scipy>=1.11,<2",
+  "pyulog>=1.1,<2",
 ]
 
 [project.scripts]

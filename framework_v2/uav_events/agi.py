@@ -10,7 +10,8 @@ from http.client import HTTPConnection, HTTPException
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
-from .server import Request, STUDIES, _number
+from . import public_data
+from .server import Request, _number
 from .store import track_summary
 
 
@@ -179,7 +180,7 @@ class AGIRequest(Request):
         recording = self.server.recordings[key]
         if path == "/api/session":
             return self.send(dict(meta=recording.meta, tracks=recording.tracks, frames=recording.frames,
-                                  markers=[], public_datasets=(STUDIES / "berlin/errors.csv").is_file(),
+                                  markers=[], public_datasets=public_data.available(),
                                   clips=[dict(id=k, title=r.meta["title"], active=k == key)
                                          for k, r in self.server.recordings.items()]))
         if path == "/api/export/csv":

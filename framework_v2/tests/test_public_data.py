@@ -8,6 +8,7 @@ from collections import Counter
 from unittest.mock import patch
 
 from uav_events import public_data as data
+from study_archive import requires_studies
 
 
 class PublicDataTest(unittest.TestCase):
@@ -16,6 +17,8 @@ class PublicDataTest(unittest.TestCase):
             with self.subTest(name=name), self.assertRaises(ValueError):
                 data.dataset(name)
 
+@requires_studies
+class ArchivedPublicDataTest(unittest.TestCase):
     def test_all_coordinates_in_native_frames(self):
         for name in ("berlin", "kim", "powder"):
             collection = data.dataset(name)

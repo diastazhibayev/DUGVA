@@ -10,6 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+from . import public_data
 from .adapters import Projector
 from .engine import map_point
 from .sessions import DB, restore, png
@@ -17,8 +18,6 @@ from .store import Store
 
 STATIC = Path(__file__).with_name("static")
 PREVIEWS = STATIC.parents[1] / ".work/public_frames"
-STUDIES = STATIC.parents[2] / "docs/results/public_geolocation"
-STUDY_CSV = {"berlin": "errors.csv", "kim": "points.csv", "powder": "pavement.csv"}
 STUDY_ASSETS = {"/public/": ("public.html", "text/html"),
                 "/public/public.js": ("public.js", "text/javascript"),
                 "/public/public.css": ("public.css", "text/css"),
@@ -155,11 +154,11 @@ class Request(BaseHTTPRequestHandler):
         if match:
             name, action, number = match.groups()
             if action == "data":
-                from .public_data import dataset
-                return self.send(dict(dataset(name), has_flights=hasattr(self.server, "clips")))
+                return self.send(dict(public_data.dataset(name), has_flights=hasattr(self.server, "clips")))
             if action == "results.csv":
-                return self.send((STUDIES / name / STUDY_CSV[name]).read_bytes(),
-                                 "text/csv; charset=utf-8", download=name + "-" + STUDY_CSV[name])
+                filename = public_data.EXPORTS[name]
+                return self.send((public_data.RESULTS / name / filename).read_bytes(),
+                                 "text/csv; charset=utf-8", download=name + "-" + filename)
             frame = int(number)
             valid = {"berlin": range(0, 8235, 100), "kim": range(1), "powder": range(600, 840)}
             image = PREVIEWS / name / f"{frame}.jpg"
@@ -229,7 +228,7 @@ class Request(BaseHTTPRequestHandler):
                     session["workspace_url"] = "/"
                     session["public_datasets"] = False
                 else:
-                    session["public_datasets"] = (STUDIES / "berlin/errors.csv").is_file()
+                    session["public_datasets"] = public_data.available()
                 if clips is not None:
                     session["meta"]["title"] = clips[key]
                     session["clips"] = [dict(id=k, title=t, active=k == key) for k, t in clips.items()]

@@ -8,14 +8,14 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 EVENTS = ("__init__", "edge", "live_preview", "adapters", "vision", "sessions", "store", "engine",
-          "server", "workspace", "local_area")
+          "server", "workspace", "local_area", "public_data")
 CORE = ("__init__", "vision", "telemetry", "synchronization", "config", "trajectory",
         "uncertainty", "geolocation", "models")
 
 
 def files():
-    yield from ("framework_v2/edge.py", "framework_v2/audit_stream.py", "framework_v2/EDGE_RU.md",
-                "framework_v2/edge_requirements.txt", "framework_v2/results/edge_707.json",
+    yield from ("framework_v2/edge.py", "framework_v2/audit_stream.py",
+                "framework_v2/edge_requirements.txt",
                 "src/uav_monitoring/configs/botsort_motion.yaml")
     for name in CORE:
         yield f"src/uav_monitoring/{name}.py"

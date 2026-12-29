@@ -10,6 +10,7 @@ dist/
 # Environments and local settings
 .venv/
 .venv-wsl/
+.venv-dugva/
 venv/
 .env
 

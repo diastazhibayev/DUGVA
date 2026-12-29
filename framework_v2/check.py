@@ -13,11 +13,13 @@ sys.path[:0] = [str(HERE), str(HERE.parent / "src")]
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--full", action="store_true", help="Include local YOLO and retracking of all 300 frames")
+    parser.add_argument("--full", action="store_true",
+                        help="Require the public study archive and local YOLO replay of flight 707")
     parser.add_argument("--browser", action="store_true", help="Use headless Playwright on isolated sessions")
     args = parser.parse_args()
     if args.full:
         os.environ["UAV_EVENTS_TEST_707"] = "1"
+        os.environ["DUGVA_REQUIRE_ARCHIVES"] = "1"
     suite = unittest.defaultTestLoader.discover(str(TESTS))
     result = unittest.TextTestRunner(verbosity=2).run(suite)
     if not result.wasSuccessful() or args.full and result.skipped:

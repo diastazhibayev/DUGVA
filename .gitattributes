@@ -5,6 +5,7 @@ scripts/flight_coverage.py text eol=lf
 docs/results/coverage95_fit.json text eol=lf
 docs/results/coverage95_test.json text eol=lf
 *.toml text eol=lf
+*.sh text eol=lf
 *.yaml text eol=lf
 configs/*.json text eol=lf
 docs/results/bias_fit.json text eol=lf
